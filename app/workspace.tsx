@@ -1,9 +1,11 @@
 "use client";
 
+import ScopeDeck from "./scope-deck";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import gsap from "gsap";
 import {
   activeItems, blankBooking, bookingLabels, briefSections, canConfirm, deadlineResult, deliverables, exportBrief,
@@ -16,23 +18,16 @@ import { restoreWorkspace } from "../lib/session";
 import BookingRehearsal, { deadlineTitle } from "./booking-rehearsal";
 import { DecisionRehearsal, DecisionReplyReview } from "./decision-rehearsal";
 
-const stages = ["Draft the brief", "Rehearse launch", "Review & hand off"] as const;
-const stageTitles = ["Shape the brief.", "Test the launch.", "Close the loop."] as const;
-const stageHints = [
-  "Paste what the client said. Check the draft against their exact words.",
-  "Compare the options and see what each one needs to go live.",
-  "See what the client’s reply changes and copy the handoff.",
+const studioSteps = [
+  { path: "/app", label: "Request", title: "Start with the client’s words.", hint: "Paste a message, email, or notes from a call." },
+  { path: "/app/brief", label: "Brief", title: "Review the brief.", hint: "Check the requirements against the original message." },
+  { path: "/app/rehearsal", label: "Rehearsal", title: "Compare the options.", hint: "See what each option needs before you commit to a launch." },
+  { path: "/app/handoff", label: "Handoff", title: "Prepare the handoff.", hint: "Review any reply, then share what’s agreed and what’s still open." },
 ] as const;
 const sessionKey = "briefready-draft-v1";
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="panel studio-glint" onPointerMove={(event) => {
-    if (event.pointerType !== "mouse") return;
-    const panel = event.currentTarget;
-    const bounds = panel.getBoundingClientRect();
-    panel.style.setProperty("--glint-x", event.clientX - bounds.left + "px");
-    panel.style.setProperty("--glint-y", event.clientY - bounds.top + "px");
-  }}><h2>{title}</h2>{children}</section>;
+  return <section className="panel"><h2>{title}</h2>{children}</section>;
 }
 
 function Evidence({ source, quote }: { source: string; quote: string | null }) {
@@ -52,19 +47,23 @@ function RequirementCard({ item, source, onChange, onQuote, onRemove }: {
   const invalidConfirmation = item.status === "confirmed" && !canConfirm(source, item);
   return (
     <article className="requirement">
-      <div className="row between">
-        <span className={"pill " + openStatus(item)}>{openStatus(item)}</span>
-        <button type="button" className="text-button" aria-expanded={editing}
-          onClick={() => setEditing(!editing)}>{editing ? "Close editor" : "Edit & review"}</button>
+      <div className="requirement-summary">
+        <div>
+          <span className={"pill " + openStatus(item)}>{openStatus(item)}</span>
+          {!editing && item.text && <p className="item-text">{item.text}</p>}
+        </div>
+        <div className="requirement-actions">
+          {item.quote && hasEvidence(source, item.quote) &&
+            <button type="button" className="text-button" aria-label="Highlight quote in original" onClick={onQuote}>Source</button>}
+          <button type="button" className="text-button" aria-expanded={editing}
+            onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit & review"}</button>
+        </div>
       </div>
-      {!editing && item.text && <p className="item-text">{item.text}</p>}
-      {item.quote && hasEvidence(source, item.quote) &&
-        <button type="button" className="text-button evidence-link" onClick={onQuote}>Highlight quote in original</button>}
       {editing && <>
       <label>Requirement
         <textarea aria-label="Requirement" rows={2} value={item.text} onChange={(event) => onChange({ ...item, text: event.target.value, reviewed: false })} />
       </label>
-      <label>Type
+      <div className="date-row"><label>Type
         <select aria-label="Type" value={item.kind ?? "decision"}
           onChange={(event) => onChange({ ...item, kind: event.target.value as RequirementKind })}>
           {requirementKinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
@@ -74,7 +73,7 @@ function RequirementCard({ item, source, onChange, onQuote, onRemove }: {
         <select value={item.status} onChange={(event) => onChange({ ...item, status: event.target.value as RequirementStatus, reviewed: false })}>
           {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
         </select>
-      </label>
+      </label></div>
       <label>Exact quote from client
         <textarea rows={2} value={item.quote ?? ""} onChange={(event) => onChange({ ...item, quote: event.target.value || null, reviewed: false })} />
       </label>
@@ -119,7 +118,6 @@ function ReplyReview({ booking, reply, isSample, onApply }: {
 
   return (
     <Panel title="Review a client reply">
-      <p>Paste their reply and record the change it supports.</p>
       {isSample && <button type="button" onClick={useSampleReply}>Use sample reply</button>}
       <label>Client reply<textarea rows={3} maxLength={12000} value={text} onChange={(event) => { setText(event.target.value); setProposal(null); }} /></label>
       <div className="date-row">
@@ -176,7 +174,7 @@ function ReplyReview({ booking, reply, isSample, onApply }: {
   );
 }
 
-function Handoff({ draft, onCopy }: { draft: Draft; onCopy: (text: string) => void }) {
+function Handoff({ draft }: { draft: Draft }) {
   const { confirmed, outstanding, questions, check } = briefSections(draft);
   const checklist = deliverables(draft);
   const plainText = exportBrief(draft);
@@ -188,16 +186,16 @@ function Handoff({ draft, onCopy }: { draft: Draft; onCopy: (text: string) => vo
           {confirmed.length ? <ul>{confirmed.map((item) => <li key={item.id}>{item.text}</li>)}</ul> :
             <p>No reviewed confirmations yet.</p>}
         </section>
-        <section>
-          <h3>Open details</h3>
+        <details className="studio-disclosure">
+          <summary>Open details <span>{outstanding.length}</span></summary>
           {outstanding.length ? <ul>{outstanding.map((item) =>
             <li key={item.id}>{item.text} <span className={"pill " + openStatus(item)}>{openStatus(item)}</span></li>)}</ul> :
             <p>No open details recorded.</p>}
-        </section>
-        {questions.length > 0 && <section>
-          <h3>Questions for the client</h3>
+        </details>
+        {questions.length > 0 && <details className="studio-disclosure">
+          <summary>Questions for the client <span>{questions.length}</span></summary>
           <ol>{questions.map(({ text }) => <li key={text}>{text}</li>)}</ol>
-        </section>}
+        </details>}
         {draft.booking?.path && <section>
           <h3>Booking decision</h3>
           <p>{bookingLabels[draft.booking.path]}</p>
@@ -216,8 +214,7 @@ function Handoff({ draft, onCopy }: { draft: Draft; onCopy: (text: string) => vo
       {check && <div className="notice">
         <strong>Handoff check pending</strong><p>{check}</p>
       </div>}
-      <button type="button" className="primary" onClick={() => onCopy(plainText)}>Copy brief</button>
-      <details>
+      <details className="studio-disclosure">
         <summary>View copyable text</summary>
         <label>Brief preview<textarea readOnly rows={12} value={plainText} /></label>
       </details>
@@ -226,10 +223,13 @@ function Handoff({ draft, onCopy }: { draft: Draft; onCopy: (text: string) => vo
 }
 
 export default function Workspace() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const stage = Math.max(0, studioSteps.findIndex(({ path }) => path === pathname));
+  const step = studioSteps[stage];
   const [source, setSource] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [restored, setRestored] = useState(false);
-  const [stage, setStage] = useState(0);
   const [preview, setPreview] = useState<BookingPath>("external");
   const [quote, setQuote] = useState<string | null>(null);
   const [live, setLive] = useState(false);
@@ -237,9 +237,11 @@ export default function Workspace() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [filter, setFilter] = useState<"all" | RequirementStatus>("all");
+  const [replyOpen, setReplyOpen] = useState(false);
   const original = useRef<HTMLDivElement>(null);
   const activePanel = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
+  const focusOnRoute = useRef(false);
 
   useEffect(() => {
     if (initialized.current) return;
@@ -249,16 +251,13 @@ export default function Workspace() {
       if (url.searchParams.get("example") === "booking") {
         setSource(sampleDraft.source);
         setDraft(sampleDraft);
-        setStage(1);
-        url.searchParams.delete("example");
-        window.history.replaceState(window.history.state, "", url);
+        router.replace(studioSteps[2].path);
       } else {
         const saved = sessionStorage.getItem(sessionKey);
         const data = saved ? restoreWorkspace(saved) : null;
         if (data) {
           setSource(data.source);
           setDraft(data.draft);
-          setStage(data.draft ? data.stage : 0);
           setPreview(data.preview);
         }
       }
@@ -267,17 +266,24 @@ export default function Workspace() {
     fetch("/api/extract", { cache: "no-store" }).then(async (response) => {
       if (response.ok) setLive(Boolean((await response.json()).enabled));
     }).catch(() => {});
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!restored) return;
     try {
-      if (draft || source.trim()) sessionStorage.setItem(sessionKey, JSON.stringify({ source, draft, stage, preview }));
+      if (draft || source.trim()) {
+        sessionStorage.setItem(sessionKey, JSON.stringify({ source, draft, stage: Math.max(0, stage - 1), preview }));
+      }
       else sessionStorage.removeItem(sessionKey);
     } catch { /* Draft remains available in memory. */ }
   }, [draft, preview, restored, source, stage]);
 
   useEffect(() => {
+    if (focusOnRoute.current) {
+      focusOnRoute.current = false;
+      window.scrollTo(0, 0);
+      activePanel.current?.focus({ preventScroll: true });
+    }
     if (!activePanel.current || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
     const motion = gsap.fromTo(activePanel.current,
       { y: 10, opacity: 0.76 },
@@ -286,20 +292,22 @@ export default function Workspace() {
   }, [stage]);
 
   function goToStage(next: number) {
-    setStage(next);
     setFeedback("");
-    if (next !== stage) requestAnimationFrame(() => activePanel.current?.focus());
+    if (next === stage) return;
+    focusOnRoute.current = true;
+    router.push(studioSteps[next].path, { scroll: false });
   }
 
   function loadDraft(next: Draft) {
     setDraft(next);
     setSource(next.source);
-    setStage(0);
     setPreview(next.booking?.path ?? "external");
     setQuote(null);
     setFilter("all");
     setFeedback("");
     setError("");
+    setReplyOpen(false);
+    goToStage(1);
   }
 
   async function extract() {
@@ -326,7 +334,7 @@ export default function Workspace() {
       await navigator.clipboard.writeText(text);
       setFeedback(name + " copied.");
     } catch {
-      if (name === "Brief") setFeedback("In Review & hand off, open View copyable text to copy the brief manually.");
+      if (name === "Brief") setFeedback("Open View copyable text to copy the brief manually.");
       else if (name === "Questions") setFeedback("Select the questions and copy them manually.");
       else setFeedback("Clipboard access failed. Select and copy the decision details manually.");
     }
@@ -346,81 +354,76 @@ export default function Workspace() {
   const booking = draft?.booking;
   const decision = draft?.decision;
   const isSample = Boolean(draft?.source === sampleRequest && draft.items.some((item) => item.bookingTopic));
+  const canReviewReply = Boolean(booking || decision);
+  function reviewReply() {
+    setReplyOpen(true);
+    goToStage(3);
+  }
 
   return (
     <div className="studio">
-      <header className="topbar">
-        <div className="shell row between">
-          <Link href="/" className="brand" aria-label="BriefReady home"><Image src="/briefready.svg" width={38} height={38} alt="" /><strong>Brief<span>Ready</span></strong></Link>
-          <span className="team">Launch Rehearsal Studio</span>
-        </div>
-      </header>
-      <main className="shell studio-main">
-        <section className="studio-heading">
+      <a className="studio-skip" href="#studio-content">Skip to workspace</a>
+      <aside className="studio-rail">
+        <Link href="/" className="brand" aria-label="BriefReady home"><Image src="/briefready.svg" width={34} height={34} alt="" /><strong>BriefReady</strong></Link>
+        <nav className="stage-nav" aria-label="BriefReady workspace">
+          {studioSteps.map(({ path, label }, index) => stage === index || (draft && !working) || index === 0
+            ? <Link href={path} key={path} aria-current={stage === index ? "step" : undefined}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                goToStage(index);
+              }}><span aria-hidden="true" />{label}</Link>
+            : <span className="studio-stage-disabled" key={path}><i aria-hidden="true" />{label}</span>)}
+        </nav>
+        <Link className="rail-threads" href="/threads">Shared threads ↗</Link><span className="studio-rail-note">{isSample ? "Sample project" : "Drafts saved in this tab"}</span>
+      </aside>
+      <main className={"studio-main" + (stage === 0 ? " studio-intake" : "")} id="studio-content">
+        <header className="studio-heading">
           <div>
-            <p className="eyebrow">{isSample ? "Booking example" : "Your project brief"}</p>
-            <h1>{stageTitles[stage]}</h1>
-            <p>{stageHints[stage]}</p>
+            <h1>{step.title}</h1>
+            <p>{step.hint}</p>
           </div>
           <div className="studio-heading-actions">
-            <button type="button" disabled={working} onClick={() => loadDraft(sampleDraft)}>Try the booking example</button>
-            <span>{isSample ? "Synthetic example" : "Drafts are saved in this tab"}</span>
+            {draft && stage === 1 && <button type="button" className="primary" onClick={() => goToStage(2)}>Rehearse launch</button>}
+            {draft && stage === 3 && <button type="button" className="primary" onClick={() => copy(exportBrief(draft), "Brief")}>Copy brief</button>}
           </div>
-        </section>
+        </header>
 
-        <nav className="stage-nav" aria-label="Launch Rehearsal steps" style={{ "--active-step": stage } as CSSProperties}>
-          {stages.map((label, index) => (
-            <button type="button" key={label} aria-current={stage === index ? "step" : undefined}
-              disabled={index > 0 && !draft} onClick={() => goToStage(index)}>
-              <span aria-hidden="true">0{index + 1}</span>
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        <div ref={activePanel} role="region" className="active-panel" tabIndex={-1} aria-label={stages[stage]}>
-        {stage === 0 && <div className="workspace-grid">
-          <div className="stack">
-            <Panel title="Start with a client message">
-              <label>Paste a message or email<textarea rows={5} maxLength={12000} value={source} disabled={working}
+        <div ref={activePanel} role="region" className="active-panel" tabIndex={-1} aria-label={step.label}>
+        {stage === 0 && <section className="intake-surface">
+          <div className="intake-editor">
+              <label>Client request<textarea aria-label="Client request" rows={8} maxLength={12000} value={source} disabled={working}
                 placeholder="We need the new booking page live by December 11…"
                 onChange={(event) => setSource(event.target.value)} /></label>
-              <div className="row wrap">
+              <div className="intake-actions">
+                <details className="intake-options">
+                  <summary>Draft options</summary>
+                  <div className="stack">
+                    {live && <button type="button" disabled={!source.trim() || working} onClick={extract}>{working ? "Drafting…" : "Draft with AI"}</button>}
+                    <button type="button" disabled={!source.trim() || working}
+                      onClick={() => loadDraft({ source, items: [], booking: null, reply: null })}>Start a manual draft</button>
+                    {live && <small>Drafting with AI sends your text to OpenAI.</small>}
+                  </div>
+                </details>
                 <button type="button" className="primary" disabled={!source.trim() || working}
                   onClick={() => loadDraft({ source, items: draftLocally(source), booking: null, reply: null })}>Build draft</button>
-                {live && <button type="button" disabled={!source.trim() || working} onClick={extract}>{working ? "Drafting…" : "Draft with AI"}</button>}
-                <button type="button" className="text-button" disabled={!source.trim() || working}
-                  onClick={() => loadDraft({ source, items: [], booking: null, reply: null })}>Start a manual draft</button>
               </div>
-              <p className="field-note">{live ? "Drafting with AI sends this message to OpenAI. Remove private client details before drafting." :
-                "Build draft runs in this browser. Review its suggestions before sharing."}</p>
-              {draft && source !== draft.source && <p className="field-note">The open brief still uses the original below. Starting a draft replaces it.</p>}
+              {draft && <p className="field-note">Building a draft replaces the brief open in this tab.</p>}
               {error && <p className="notice blocked" role="alert">{error}</p>}
-            </Panel>
-            {draft && <div ref={original} role="region" aria-label="Original message" tabIndex={-1}>
-              <Panel title="Original message"><Evidence source={draft.source} quote={quote} /></Panel>
-            </div>}
-            {questions.length > 0 && <Panel title="Questions to ask">
-              <ol className="question-list">{questions.map(({ text, priority }) =>
-                <li key={text}>{text} <span className={"pill " + priority}>{priorityLabels[priority]}</span></li>)}</ol>
-              <button type="button" onClick={() => copy(questions.map(({ text }) => text).join("\n"), "Questions")}>Copy questions</button>
-            </Panel>}
           </div>
+          <ScopeDeck source={source} disabled={working} onSample={() => loadDraft(sampleDraft)} />
+        </section>}
+
+        {stage > 0 && !draft && restored && <Panel title="Start a brief first">
+          <button type="button" className="primary" onClick={() => goToStage(0)}>Add a client request</button>
+        </Panel>}
+
+        {draft && stage === 1 && <div className="workspace-grid brief-grid">
           <Panel title="Editable brief">
-            {!draft ? <div className="empty-brief">
-              <p>See what’s clear, what needs a decision, and which question to ask first.</p>
-              <ul><li>Requirements linked to the original message</li><li>Questions sorted by launch impact</li><li>A checklist of reviewed deliverables</li></ul>
-            </div> : (
-              <>
-                <div className="brief-actions row wrap">
-                  <button type="button" onClick={() => copy(exportBrief(draft), "Brief")}>Copy brief</button>
-                  <button type="button" className="primary" onClick={() => goToStage(1)}>Rehearse launch</button>
-                </div>
                 <div className="filter-row" role="group" aria-label="Filter brief items">
                   {(["all", ...statuses] as const).map((status) => (
                     <button type="button" key={status} aria-pressed={filter === status} onClick={() => setFilter(status)}>
-                      {status === "confirmed" ? "Commitments" : status === "all" ? "All" : status}
-                      <span>{status === "all" ? items.length : items.filter((item) => item.status === status).length}</span>
+                      {status === "confirmed" ? "Commitments" : status === "all" ? "All" : status[0].toUpperCase() + status.slice(1)}
                     </button>
                   ))}
                 </div>
@@ -432,20 +435,28 @@ export default function Workspace() {
                 <div className="row wrap">
                   <button type="button" onClick={addItem}>Add requirement</button>
                 </div>
-              </>
-            )}
           </Panel>
+          <aside className="stack source-stack">
+            <div ref={original} role="region" aria-label="Original message" tabIndex={-1}>
+              <Panel title="Original message"><Evidence source={draft.source} quote={quote} /></Panel>
+            </div>
+            {questions.length > 0 && <details className="panel studio-disclosure questions-disclosure">
+              <summary>Questions to ask <span>{questions.length}</span></summary>
+              <ol className="question-list">{questions.map(({ text, priority }) =>
+                <li key={text}>{text} <span className={"pill " + priority}>{priorityLabels[priority]}</span></li>)}</ol>
+              <button type="button" onClick={() => copy(questions.map(({ text }) => text).join("\n"), "Questions")}>Copy questions</button>
+            </details>}
+          </aside>
         </div>}
 
-        {draft && stage === 1 && (
+        {draft && stage === 2 && (
           booking ? <BookingRehearsal booking={booking} preview={preview} onPreview={setPreview}
-            onChange={(value) => setDraft({ ...draft, booking: value })} onNext={() => goToStage(2)}
+            onChange={(value) => setDraft({ ...draft, booking: value })} onNext={reviewReply}
             onCopy={(value) => copy(value, "Decision card")} /> :
           decision ? <DecisionRehearsal decision={decision}
             onChange={(value) => setDraft({ ...draft, decision: value })}
-            onCopy={(value) => copy(value, "Decision card")} onReview={() => goToStage(2)} /> :
-            <Panel title="What decision could change what you build?">
-              <p>Compare two options, what each one needs, and how they affect launch.</p>
+            onCopy={(value) => copy(value, "Decision card")} onReview={reviewReply} /> :
+            <Panel title="Choose a decision to rehearse">
               <div className="row wrap">
                 <button type="button" className="primary"
                   onClick={() => setDraft({ ...draft, decision: startDecision(questions.find((question) => question.priority === "scope")?.text ?? "") })}>Compare two options</button>
@@ -454,24 +465,26 @@ export default function Workspace() {
             </Panel>
         )}
 
-        {draft && stage === 2 && <div className="workspace-grid">
-          {booking ? <ReplyReview booking={booking} reply={draft.reply}
+        {draft && stage === 3 && <div className="workspace-grid handoff-grid">
+          <Handoff draft={draft} />
+          <aside className="stack">
+          {canReviewReply && replyOpen ? booking ? <ReplyReview booking={booking} reply={draft.reply}
             isSample={isSample} onApply={(reply) => {
               setDraft({ ...draft, booking: prepareReply(booking, reply), reply });
               setPreview(reply.path);
               setFeedback("Client reply applied.");
-            }} /> : decision ? <DecisionReplyReview decision={decision}
+            }} /> : decision && <DecisionReplyReview decision={decision}
               onChange={(value) => { setDraft({ ...draft, decision: value }); setFeedback("Client reply applied."); }}
-              onRehearse={() => goToStage(1)} /> : <Panel title="Review a client reply">
-              <p>Compare two options in rehearsal to record a client’s decision here.</p>
-              <button type="button" onClick={() => goToStage(1)}>Go to rehearsal</button>
+              onRehearse={() => goToStage(2)} /> : <Panel title="Client reply">
+              <p>{canReviewReply ? "Review a reply before it changes the brief." : "Set up a comparison to review a reply."}</p>
+              {canReviewReply ? <button type="button" onClick={() => setReplyOpen(true)}>Add client reply</button> :
+                <button type="button" onClick={() => goToStage(2)}>Go to rehearsal</button>}
             </Panel>}
-          <Handoff draft={draft} onCopy={(value) => copy(value, "Brief")} />
+          </aside>
         </div>}
         </div>
-        <p className="feedback" role="status">{feedback}</p>
+        <div className="studio-feedback" role="status">{feedback}</div>
       </main>
-      <footer className="shell footer row between wrap"><span>BriefReady · CodeAstra India 2026</span><span>Built by Ujjval Dubey · Team Single Thread</span></footer>
     </div>
   );
 }

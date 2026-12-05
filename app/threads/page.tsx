@@ -1,0 +1,81 @@
+"use client";
+
+import Link from "next/link";
+import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { useEffect, useState, type FormEvent } from "react";
+import Dictate from "./dictate";
+import "./threads.css";
+
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+type Topic={id:string;title:string;owner_id:string;owner_role:string;peer_email:string;closed_at:string|null};
+type Entry={id:number;kind:string;body:string;author_id:string;created_at:string};
+
+export default function Threads(){
+ const [db,setDb]=useState<SupabaseClient|null>(null),[session,setSession]=useState<Session|null>(null);
+ const [email,setEmail]=useState(""),[code,setCode]=useState(""),[sent,setSent]=useState(false);
+ const [error,setError]=useState(""),[busy,setBusy]=useState(false);
+ useEffect(()=>{
+  if(!url||!key)return;
+  const client=createClient(url,key);setDb(client);
+  const {data}=client.auth.onAuthStateChange((_event,value)=>setSession(value));
+  return ()=>data.subscription.unsubscribe();
+ },[]);
+ async function authenticate(e:FormEvent){
+  e.preventDefault();if(!db||busy)return;setBusy(true);setError("");
+  try{
+   const address=email.trim();
+   const result=sent?await db.auth.verifyOtp({email:address,token:code.trim(),type:"email"}):await db.auth.signInWithOtp({email:address});
+   if(result.error)throw result.error;setSent(true);setCode("");
+  }catch(e){setError(e instanceof Error?e.message:"Could not sign in.");}finally{setBusy(false);}
+ }
+ return <main className="correspondence"><header><Link href="/">BriefReady</Link><Link href="/app">Draft workspace</Link>{session&&<button onClick={async()=>{const result=await db?.auth.signOut();if(result?.error)setError(result.error.message);else{setSent(false);setCode("");}}}>Sign out</button>}</header>
+ {session&&db?<Inbox key={session.user.id} db={db} session={session}/>:<section className="letter login"><small>Private workspace</small><h1>{sent?"Check your inbox.":"Sign in to shared threads."}</h1><p>{sent?"Enter the code sent to "+email+".":"Use the email address your client or builder knows you by."}</p>
+ <form onSubmit={authenticate}>{sent?<label>Email code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)}/></label>:<label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
+ <button disabled={!db||busy}>{busy?"Please wait…":sent?"Verify code":"Send email code"}</button>{sent&&<button type="button" disabled={busy} onClick={()=>{setSent(false);setCode("");}}>Change email or request another code</button>}</form>
+ {(!url||!key)&&<p role="status">Email sign-in is awaiting service configuration. The draft workspace is available above.</p>}</section>}
+ {error&&<p role="alert">{error}</p>}</main>;
+}
+
+function Inbox({db,session}:{db:SupabaseClient;session:Session}){
+ const [topics,setTopics]=useState<Topic[]>([]),[id,pick]=useState(""),[entries,setEntries]=useState<Entry[]>([]);
+ const [peer,setPeer]=useState(""),[role,setRole]=useState("Builder"),[title,setTitle]=useState("");
+ const [body,setBody]=useState(""),[kind,setKind]=useState("Request"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[revision,refresh]=useState(0);
+ const current=topics.find(t=>t.id===id);
+ useEffect(()=>{
+  let live=true;
+  async function poll(){
+   try{
+    const {data,error}=await db.from("topics").select("*").order("created_at",{ascending:false});
+    if(error)throw error;if(!live)return;setTopics(data??[]);
+    if(id){
+     const history:Entry[]=[];let cursor=0;
+     for(;;){const batch=await db.from("topic_events").select("*").eq("topic_id",id).gt("id",cursor).order("id").limit(250);
+      if(batch.error)throw batch.error;if(!live)return;history.push(...batch.data);if(batch.data.length<250)break;cursor=history[history.length-1].id;}
+     setEntries(history);
+    }
+   }catch(e){if(live)setError(e instanceof Error?e.message:"Could not refresh conversation.");}
+   if(live)timer=setTimeout(poll,4000);
+  }
+  let timer:ReturnType<typeof setTimeout>;void poll();return()=>{live=false;clearTimeout(timer);};
+ },[db,id,revision]);
+ function select(value:string){pick(value);setEntries([]);setBody("");setKind("Reply");setError("");}
+ async function act(action:"Create"|"Send"|"Close"){
+  if(busy)return;setBusy(true);setError("");
+  try{
+   if(action==="Create"){
+    const result=await db.from("topics").insert({title:title.trim(),owner_role:role,peer_email:peer.trim().toLowerCase()}).select().single();
+    if(result.error)throw result.error;setTopics(old=>[result.data,...old.filter(t=>t.id!==result.data.id)]);select(result.data.id);setKind("Request");setTitle("");setPeer("");
+   }else{
+    const result=await db.rpc("record_topic_event",{topic:id,action:action==="Close"?"Close":kind,message:body});if(result.error)throw result.error;if(action==="Send"){setBody("");setKind("Reply");}
+   }
+   refresh(n=>n+1);
+  }catch(e){setError((e as {message?:string}).message??"Please try again.");}finally{setBusy(false);}
+ }
+ return <section><h1>Shared threads</h1><div className="mail-layout"><aside><button disabled={busy} onClick={()=>select("")}>New topic ＋</button><nav aria-label="Topics">{topics.map(t=><button disabled={busy} aria-current={t.id===id?"page":undefined} key={t.id} onClick={()=>select(t.id)}>{t.title}{t.closed_at?" · Closed":""}</button>)}</nav></aside>
+ <article className="letter">{!current?<form onSubmit={e=>{e.preventDefault();void act("Create");}}><h2>Start a topic</h2><label>Topic<input required maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Your role<select value={role} onChange={e=>setRole(e.target.value)}><option>Builder</option><option>Client</option></select></label><label>Other participant’s email<input type="email" required value={peer} onChange={e=>setPeer(e.target.value)}/></label><p>Ask them to sign in with this address to see the conversation.</p><button disabled={busy}>Create topic</button></form>:<>
+ <small>{current.closed_at?"Closed topic":"Open topic"}</small><h2>{current.title}</h2><ol>{entries.map(m=><li key={m.id}><small>{m.author_id===current.owner_id?current.owner_role:current.owner_role==="Client"?"Builder":"Client"}{m.author_id===session.user.id?" (you)":""} · {m.kind} · {new Date(m.created_at).toLocaleString()}</small><p>{m.body}</p></li>)}</ol>
+ {!current.closed_at&&<form onSubmit={e=>{e.preventDefault();void act("Send");}}><label>Message type<select value={kind} onChange={e=>setKind(e.target.value)}>{["Request","Reply","Update"].map(v=><option key={v}>{v}</option>)}</select></label>
+ <label>Your message<textarea maxLength={16000} required value={body} onChange={e=>setBody(e.target.value)}/></label><Dictate key={id} append={s=>setBody(v=>(v+" "+s).trim().slice(0,16000))}/><div><button disabled={busy||!body.trim()}>Send message</button> <button type="button" disabled={busy} onClick={()=>{if(confirm("Close this topic for both participants? Its history will stay available."))void act("Close");}}>Close topic</button></div></form>}</>}
+ {error&&<p role="alert">{error}</p>}</article></div></section>;
+}

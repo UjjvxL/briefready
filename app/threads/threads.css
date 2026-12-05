@@ -1,0 +1,11 @@
+.correspondence {min-height:100svh;background:#f7f3ec;color:#352821;font-family:"Manrope Variable",sans-serif;padding:0 max(5vw,1rem) 4rem}
+.correspondence header {display:flex;align-items:center;gap:1rem;border-bottom:1px solid #cdbdae;padding:1.2rem 0}
+.correspondence header a:first-child{margin-right:auto;font:600 1.5rem "Fraunces Variable",serif}
+.correspondence a{color:#683a29}.correspondence h1,.correspondence h2{font:500 clamp(2rem,4vw,3.8rem)/1.12 "Fraunces Variable",serif;margin:1.2rem 0}
+.correspondence h2{font-size:2rem}.letter{background:#fffdf8;border-top:3px solid #935738;padding:clamp(1.25rem,4vw,3rem);overflow-wrap:anywhere}
+.login{max-width:34rem;margin:8vh auto}.mail-layout{display:grid;grid-template-columns:minmax(150px,24%) 1fr;gap:2rem}
+.correspondence form,.correspondence label,.mail-layout nav{display:grid;gap:.55rem}.correspondence form{gap:1.2rem;margin-top:1.4rem}
+.correspondence input,.correspondence textarea,.correspondence select{width:100%;padding:.75rem;font:inherit;background:white;color:#30231d;border:1px solid #b19b89;border-radius:5px}
+.correspondence textarea{min-height:100px}.correspondence button{min-height:44px;padding:.5rem .9rem}.correspondence form button:first-of-type,.mail-layout nav [aria-current]{background:#613922;color:white}
+.mail-layout nav{margin-top:1rem}.mail-layout nav button{text-align:left;overflow-wrap:anywhere}.letter ol{padding:0;list-style:none}.letter li{padding:1rem 0;border-bottom:1px solid #ddd0c2}.letter li p{white-space:pre-wrap}.dictate{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}.dictate select{width:auto}
+@media(max-width:720px){.mail-layout{grid-template-columns:1fr;gap:1rem}.mail-layout nav{max-height:10rem;overflow:auto}}

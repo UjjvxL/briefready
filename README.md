@@ -33,7 +33,7 @@ On a Node.js host, install the locked dependencies, then run `npm run build` and
 - `app/landing.tsx` uses Lenis for desktop scroll and GSAP with ScrollTrigger for the opening motion and copper pour. Vanta Fog loads only for the visible rehearsal section on a large, fine-pointer display with motion and WebGL available.
 - The silk bend, flashlight, and glass reveal are BriefReady implementations informed by the shared reels and React Bits’ [Silk](https://reactbits.dev/backgrounds/silk) and [Spotlight Card](https://reactbits.dev/components/spotlight-card) examples. The original silk background was generated for this app and compressed to WebP. Fraunces and Manrope are served locally through Fontsource.
 - The workspace keeps its own route and uses shorter animations for stage changes, quote highlights, deadlines, and reply previews. The website respects the operating system’s reduced-motion setting.
-- `app/workspace.tsx` contains the three-step workspace. `app/booking-rehearsal.tsx` contains the two visitor previews and decision impact. Drafts and unsent input stay in session storage on the current browser tab.
+- `app/workspace.tsx` powers four workspace routes: Request, Brief, Rehearsal, and Handoff. `app/booking-rehearsal.tsx` contains both visitor previews. Drafts and unsent input stay in session storage as you navigate or reload in the same tab.
 - `app/api/extract/route.ts` accepts a client message. The optional server-side OpenAI call returns schema-shaped suggestions. Zod validates the response and the app checks that cited quotes are literal substrings. Users still review whether each quote supports the requirement.
 - `lib/domain.ts` holds the deterministic booking rules and brief export. A dependency is late only for the option that needs it. Taking a reply through approval updates the booking choice or link date without changing unrelated items.
 - `lib/local-draft.ts` builds a conservative first pass from the pasted text in the browser. It uses rules for common English request patterns and keeps candidate quotes verbatim. Review and edit the result, especially for other languages or complex requests.
@@ -61,3 +61,9 @@ See [Product direction](PRODUCT.md) for the competitor review, completed Round 2
 ## Feedback session
 
 Ask a few freelancers or builders to run the sample without coaching. Ask what blocks launch, what they would ask the client next, and what still needs checking after the reply. Note where they hesitate. If they want to try their own example, ask them to remove client names and private details first.
+
+### Shared threads and email codes
+
+Run `supabase/threads.sql` once in a new Supabase project's SQL editor. Enable Email auth and new user registrations. In the Magic Link email template, include `{{ .Token }}` so the user receives a code. Configure a production SMTP sender for delivery to external participants. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY locally and in the hosting environment, then rebuild. Use the public publishable key. The app never needs a service-role key.
+
+Open /threads with two distinct verified accounts in separate browser profiles. Create a topic using the second account's email. Both accounts can send requests, replies and work updates. The inbox refreshes every four seconds. Closing preserves the history and prevents further posts. Participation is attached to the invited mailbox. Participants share the sign-in link themselves. Dictation uses browser speech recognition where supported and inserts editable text before sending.
