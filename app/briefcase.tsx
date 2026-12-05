@@ -83,12 +83,16 @@ export function ScrollField({ moving }: { moving: boolean }) {
 }
 
 export function Briefcase() {
-  return <figure className="case-display" aria-label="A request goes into the briefcase. The brief comes out with a deadline and a question about booking.">
+  return <figure className="case-display" onPointerMove={event => {
+      if (event.pointerType !== "mouse") return;
+      const el = event.currentTarget, box = el.getBoundingClientRect();
+      el.style.setProperty("--inspect", ((event.clientX-box.left)/box.width*18-9)+"deg");
+    }} onPointerLeave={event => event.currentTarget.style.removeProperty("--inspect")} aria-label="A request goes into the briefcase. The brief comes out with a deadline and a question about booking.">
     <div className="case-prop" aria-hidden="true">
       <div className="case-handle" /><div className="case-back" />
       <div className="case-request"><small>Client message</small><p>“Can we add booking by Dec 11?”</p></div>
       <div className="case-document"><small>Project brief</small><strong>Booking launch</strong><p><b>Due</b> December 11</p><p><b>Clarify</b> Link or on-site booking?</p></div>
-      <div className="case-pocket"><span>BriefReady</span></div>
+      <div className="case-pocket"><span className="case-seal"><img src="/briefready.svg" alt="" />BriefReady</span></div>
       <div className="case-lid"><i /><i /></div>
     </div>
   </figure>;

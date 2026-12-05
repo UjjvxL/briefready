@@ -251,3 +251,53 @@
  .case-pin .cinema-hero-content p { font-size:.96rem }
 }
 @media(max-height:625px) and (max-width:800px){.case-scroll[data-moving=true] .case-pin{top:min(0px,calc(100svh - 590px))}}
+
+.cinema-nav { position:sticky; top:0; z-index:8; background:#201713; border-bottom:1px solid #86644d60 }
+.cinema-nav-inner { gap:1rem; min-height:68px }
+.cinema-nav-inner nav { display:flex; gap:clamp(.7rem,2vw,2rem) }
+.cinema-nav-inner nav a,.mast-login { display:grid;align-items:center;min-height:44px }
+.cinema-nav-inner nav a:hover,.mast-login:hover { text-decoration:underline;text-underline-offset:6px }
+.mast-actions {display:flex;gap:1.25rem;align-items:center;font-size:.9rem}
+.cinema .cinema-nav-cta {background:#f2debf;color:#35221a;border-radius:5px;gap:.55rem}
+.cinema-hero h1 {font-size:clamp(3rem,6.65vw,7.15rem);line-height:.98}
+.case-pin .cinema-hero-grid {padding-block:3rem 2rem}
+.cinema-hero-content .cinema-light {border-radius:4px;gap:1rem}
+.case-display {pointer-events:auto;perspective:1050px}
+.case-prop {rotate:y var(--inspect,0deg);transition:rotate .3s ease-out}
+.case-seal {display:inline-flex;align-items:center;gap:.38em}
+.case-seal img {width:1.25em;border-radius:18%;box-shadow:1px 2px #4d2e22}
+.case-pin .cinema-hero-controls {border-top:1px solid #bb967247;padding-top:1rem;align-items:center}
+.cinema section[id],.cinema main[id] {scroll-margin-top:78px}
+@media(max-width:800px){.cinema-nav-inner{display:grid;grid-template-columns:1fr auto;gap:0;padding-top:.55rem}.cinema-nav-inner nav{display:flex;grid-column:1/-1;grid-row:2;justify-content:space-between;border-top:1px solid #72523c55;margin-top:.45rem}.mast-actions{grid-column:2;grid-row:1;gap:.75rem}.cinema-nav-inner nav a{min-height:40px}.case-pin .cinema-hero-grid{padding-block:1.65rem .65rem}.cinema section[id],.cinema main[id]{scroll-margin-top:108px}}
+@media(prefers-reduced-motion:reduce){.case-prop{rotate:none;transition:none}}
+.cinema[data-motion=off] .case-prop{rotate:none}
+
+/* The intro is decorative. The hero and its links are present from first paint. */
+.clasp-reveal { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .cinema:not([data-motion="off"]) .clasp-reveal {
+    position:absolute; inset:0; z-index:4; overflow:hidden; display:block;
+    pointer-events:none; animation:release-mask 1.65s linear both;
+  }
+  .clasp-aperture {
+    position:absolute; left:74%; top:48%; width:58px; height:42px;
+    transform:translate(-50%,-50%); border-radius:9px;
+    box-shadow:0 0 0 160vmax #251913, inset 0 0 0 2px #dbb287;
+    animation:open-aperture 1.55s cubic-bezier(.65,0,.19,1) both;
+  }
+  .clasp-face {
+    position:absolute; inset:0; display:grid; place-items:center; border-radius:inherit;
+    background:linear-gradient(120deg,#bd8e61,#f0ce9f 48%,#a17352);
+    animation:unfasten .53s ease-in both; transform-origin:top;
+  }
+  .clasp-face img {width:28px;height:28px}
+  .case-pin:focus-within .clasp-reveal {visibility:hidden}
+  @keyframes open-aperture {
+    0%,22% {width:58px;height:42px}
+    54% {width:clamp(200px,30vw,480px);height:clamp(160px,27vh,300px);border-radius:15px}
+    100% {width:158%;height:160%;border-radius:0}
+  }
+  @keyframes unfasten {0%,45%{opacity:1;transform:none}100%{opacity:0;transform:perspective(180px) rotateX(75deg)}}
+  @keyframes release-mask {0%,85%{opacity:1}99%{opacity:0}100%{opacity:0;visibility:hidden}}
+  @media(max-width:800px){.clasp-aperture{left:50%;top:65%}}
+}

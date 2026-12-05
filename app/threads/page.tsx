@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState, type FormEvent } from "react";
+import { restoreWorkspace } from "../../lib/session";
+import { exportBrief } from "../../lib/domain";
+import ThreadFolio from "../thread-folio";
 import Dictate from "./dictate";
 import "./threads.css";
 
@@ -30,10 +33,10 @@ export default function Threads(){
   }catch(e){setError(e instanceof Error?e.message:"Could not sign in.");}finally{setBusy(false);}
  }
  return <main className="correspondence"><header><Link href="/">BriefReady</Link><Link href="/app">Draft workspace</Link>{session&&<button onClick={async()=>{const result=await db?.auth.signOut();if(result?.error)setError(result.error.message);else{setSent(false);setCode("");}}}>Sign out</button>}</header>
- {session&&db?<Inbox key={session.user.id} db={db} session={session}/>:<section className="letter login"><small>Private workspace</small><h1>{sent?"Check your inbox.":"Sign in to shared threads."}</h1><p>{sent?"Enter the code sent to "+email+".":"Use the email address your client or builder knows you by."}</p>
+ {session&&db?<Inbox key={session.user.id} db={db} session={session}/>:<section className="login-spread"><aside className="folio-cover"><ThreadFolio/><h2>Shared threads</h2><p>Keep each client request, reply, and decision together in one conversation.</p></aside><div className="letter login"><h1>{sent?"Check your inbox.":"Sign in to shared threads."}</h1><p>{sent?"Enter the code sent to "+email+".":"Use the email address your client or builder knows you by."}</p>
  <form onSubmit={authenticate}>{sent?<label>Email code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)}/></label>:<label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
  <button disabled={!db||busy}>{busy?"Please wait…":sent?"Verify code":"Send email code"}</button>{sent&&<button type="button" disabled={busy} onClick={()=>{setSent(false);setCode("");}}>Change email or request another code</button>}</form>
- {(!url||!key)&&<p role="status">Email sign-in is awaiting service configuration. The draft workspace is available above.</p>}</section>}
+ {(!url||!key)&&<p role="status">Email sign-in is awaiting service configuration. The draft workspace is available above.</p>}</div></section>}
  {error&&<p role="alert">{error}</p>}</main>;
 }
 
@@ -41,6 +44,24 @@ function Inbox({db,session}:{db:SupabaseClient;session:Session}){
  const [topics,setTopics]=useState<Topic[]>([]),[id,pick]=useState(""),[entries,setEntries]=useState<Entry[]>([]);
  const [peer,setPeer]=useState(""),[role,setRole]=useState("Builder"),[title,setTitle]=useState("");
  const [body,setBody]=useState(""),[kind,setKind]=useState("Request"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[revision,refresh]=useState(0);
+ const [search,setSearch]=useState(""),[notice,setNotice]=useState(""),[handoff,setHandoff]=useState("");
+ useEffect(()=>{
+  const query=new URLSearchParams(location.search);
+  const topic=query.get("topic");
+  if(topic && /^[0-9a-f-]{36}$/i.test(topic))pick(topic);
+  if(query.get("from")==="handoff"){
+   try {
+    const saved=restoreWorkspace(sessionStorage.getItem("briefready-draft-v1")??"null");
+    if(saved?.draft)setHandoff(exportBrief(saved.draft));
+   } catch {setNotice("Open your handoff in this tab to attach it.");}
+  }
+ },[]);
+ async function copyLink(){
+  try{const link=new URL("/threads",location.origin);link.searchParams.set("topic",id);
+   await navigator.clipboard.writeText(link.href);setNotice("Link copied. Share it with the other participant.");}
+  catch {setNotice("Copy the topic address from your browser.");}
+ }
+ const visibleTopics=topics.filter(topic=>topic.title.toLowerCase().includes(search.trim().toLowerCase()));
  const current=topics.find(t=>t.id===id);
  useEffect(()=>{
   let live=true;
@@ -48,6 +69,7 @@ function Inbox({db,session}:{db:SupabaseClient;session:Session}){
    try{
     const {data,error}=await db.from("topics").select("*").order("created_at",{ascending:false});
     if(error)throw error;if(!live)return;setTopics(data??[]);
+    if(id&&!data.some(topic=>topic.id===id)){setNotice("This topic is unavailable for this email address.");pick("");return;}
     if(id){
      const history:Entry[]=[];let cursor=0;
      for(;;){const batch=await db.from("topic_events").select("*").eq("topic_id",id).gt("id",cursor).order("id").limit(250);
@@ -59,7 +81,10 @@ function Inbox({db,session}:{db:SupabaseClient;session:Session}){
   }
   let timer:ReturnType<typeof setTimeout>;void poll();return()=>{live=false;clearTimeout(timer);};
  },[db,id,revision]);
- function select(value:string){pick(value);setEntries([]);setBody("");setKind("Reply");setError("");}
+ function select(value:string){
+  if(value!==id && body.trim() && !window.confirm("Discard this unsent message and switch topics?"))return;
+  const link=new URL(location.href);if(value)link.searchParams.set("topic",value);else link.searchParams.delete("topic");
+  history.replaceState(null,"",link);setNotice("");pick(value);setEntries([]);setBody("");setKind("Reply");setError("");}
  async function act(action:"Create"|"Send"|"Close"){
   if(busy)return;setBusy(true);setError("");
   try{
@@ -72,10 +97,12 @@ function Inbox({db,session}:{db:SupabaseClient;session:Session}){
    refresh(n=>n+1);
   }catch(e){setError((e as {message?:string}).message??"Please try again.");}finally{setBusy(false);}
  }
- return <section><h1>Shared threads</h1><div className="mail-layout"><aside><button disabled={busy} onClick={()=>select("")}>New topic ＋</button><nav aria-label="Topics">{topics.map(t=><button disabled={busy} aria-current={t.id===id?"page":undefined} key={t.id} onClick={()=>select(t.id)}>{t.title}{t.closed_at?" · Closed":""}</button>)}</nav></aside>
+ return <section><h1>Shared threads</h1>{handoff&&<p className="attached-banner">Your handoff is ready. Choose a topic or create one to share it.</p>}
+ <div className="mail-layout"><aside className="topic-shelf"><button disabled={busy} onClick={()=>select("")}>New topic ＋</button><label>Find a topic<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by title"/></label><nav aria-label="Topics">{visibleTopics.map(t=><button disabled={busy} aria-current={t.id===id?"page":undefined} key={t.id} onClick={()=>select(t.id)}>{t.title}{t.closed_at?" · Closed":""}</button>)}</nav></aside>
  <article className="letter">{!current?<form onSubmit={e=>{e.preventDefault();void act("Create");}}><h2>Start a topic</h2><label>Topic<input required maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Your role<select value={role} onChange={e=>setRole(e.target.value)}><option>Builder</option><option>Client</option></select></label><label>Other participant’s email<input type="email" required value={peer} onChange={e=>setPeer(e.target.value)}/></label><p>Ask them to sign in with this address to see the conversation.</p><button disabled={busy}>Create topic</button></form>:<>
- <small>{current.closed_at?"Closed topic":"Open topic"}</small><h2>{current.title}</h2><ol>{entries.map(m=><li key={m.id}><small>{m.author_id===current.owner_id?current.owner_role:current.owner_role==="Client"?"Builder":"Client"}{m.author_id===session.user.id?" (you)":""} · {m.kind} · {new Date(m.created_at).toLocaleString()}</small><p>{m.body}</p></li>)}</ol>
+ <div className="topic-toolbar"><button type="button" onClick={copyLink}>Copy topic link</button></div><small>{current.closed_at?"Closed topic":"Open topic"}</small><h2>{current.title}</h2><ol className="event-timeline">{entries.map(m=><li key={m.id} data-mine={m.author_id===session.user.id}><small>{m.author_id===current.owner_id?current.owner_role:current.owner_role==="Client"?"Builder":"Client"}{m.author_id===session.user.id?" (you)":""} · {m.kind} · {new Date(m.created_at).toLocaleString()}</small><p>{m.body}</p></li>)}</ol>
  {!current.closed_at&&<form onSubmit={e=>{e.preventDefault();void act("Send");}}><label>Message type<select value={kind} onChange={e=>setKind(e.target.value)}>{["Request","Reply","Update"].map(v=><option key={v}>{v}</option>)}</select></label>
- <label>Your message<textarea maxLength={16000} required value={body} onChange={e=>setBody(e.target.value)}/></label><Dictate key={id} append={s=>setBody(v=>(v+" "+s).trim().slice(0,16000))}/><div><button disabled={busy||!body.trim()}>Send message</button> <button type="button" disabled={busy} onClick={()=>{if(confirm("Close this topic for both participants? Its history will stay available."))void act("Close");}}>Close topic</button></div></form>}</>}
- {error&&<p role="alert">{error}</p>}</article></div></section>;
+ {handoff&&<button type="button" disabled={!!body.trim()} onClick={()=>{setBody(handoff);setKind("Update");}}>Insert handoff for review</button>}
+ <label>Your message<textarea maxLength={16000} required value={body} onChange={e=>setBody(e.target.value)}/></label>{body.length>16000&&<small>Shorten this message to 16,000 characters before sending.</small>}<Dictate key={id} append={s=>setBody(v=>(v+" "+s).trim().slice(0,16000))}/><div><button disabled={busy||!body.trim()||body.length>16000}>Send message</button> <button type="button" disabled={busy} onClick={()=>{if(confirm("Close this topic for both participants? Its history will stay available."))void act("Close");}}>Close topic</button></div></form>}</>}
+ <p role="status">{notice}</p>{error&&<p role="alert">{error}</p>}</article></div></section>;
 }

@@ -178,24 +178,23 @@ function Handoff({ draft }: { draft: Draft }) {
   const { confirmed, outstanding, questions, check } = briefSections(draft);
   const checklist = deliverables(draft);
   const plainText = exportBrief(draft);
+  const [view, setView] = useState<"brief" | "text">("brief");
   return (
-    <Panel title="Handoff brief">
-      <div className="handoff-sections">
-        <section>
-          <h3>Confirmed</h3>
-          {confirmed.length ? <ul>{confirmed.map((item) => <li key={item.id}>{item.text}</li>)}</ul> :
-            <p>No reviewed confirmations yet.</p>}
+    <article className="dispatch">
+      <header className="dispatch-head"><h2>Handoff brief</h2>
+        <div role="group" aria-label="Brief format">{(["brief","text"] as const).map(mode =>
+          <button key={mode} type="button" aria-pressed={mode===view} onClick={()=>setView(mode)}>{mode==="brief"?"Reader":"Plain text"}</button>)}</div>
+      </header>
+      {view==="text" ? <label className="dispatch-export">Brief preview<textarea readOnly rows={14} value={plainText} /></label> :
+      <div className="dispatch-body">
+        <section className="dispatch-band settled"><div><span aria-hidden="true">✓</span><h3>Confirmed</h3></div>
+          {confirmed.length ? <ul>{confirmed.map(item=><li key={item.id}>{item.text}</li>)}</ul> : <p>No reviewed confirmations yet.</p>}
         </section>
-        <details className="studio-disclosure">
-          <summary>Open details <span>{outstanding.length}</span></summary>
-          {outstanding.length ? <ul>{outstanding.map((item) =>
-            <li key={item.id}>{item.text} <span className={"pill " + openStatus(item)}>{openStatus(item)}</span></li>)}</ul> :
-            <p>No open details recorded.</p>}
-        </details>
-        {questions.length > 0 && <details className="studio-disclosure">
-          <summary>Questions for the client <span>{questions.length}</span></summary>
-          <ol>{questions.map(({ text }) => <li key={text}>{text}</li>)}</ol>
-        </details>}
+        <section className="dispatch-band unresolved"><div><span aria-hidden="true">…</span><h3>Open details</h3></div>
+          {outstanding.length ? <ul>{outstanding.map(item=><li key={item.id}>{item.text} <span className={"pill "+openStatus(item)}>{openStatus(item)}</span></li>)}</ul> : <p>No open details recorded.</p>}
+        </section>
+        {questions.length>0 && <section className="dispatch-band ask"><div><span aria-hidden="true">?</span><h3>Questions for the client</h3></div>
+          <ol>{questions.map(({text})=><li key={text}>{text}</li>)}</ol></section>}
         {draft.booking?.path && <section>
           <h3>Booking decision</h3>
           <p>{bookingLabels[draft.booking.path]}</p>
@@ -210,16 +209,20 @@ function Handoff({ draft }: { draft: Draft }) {
             <li key={item.id}><span aria-hidden="true">□</span> {item.text}</li>)}</ul> :
             <p>Review a deliverable against the original request to add it here.</p>}
         </section>
-      </div>
-      {check && <div className="notice">
-        <strong>Handoff check pending</strong><p>{check}</p>
       </div>}
-      <details className="studio-disclosure">
-        <summary>View copyable text</summary>
-        <label>Brief preview<textarea readOnly rows={12} value={plainText} /></label>
-      </details>
-    </Panel>
+      {check && <div className="notice"><strong>Handoff check pending</strong><p>{check}</p></div>}
+    </article>
   );
+}
+
+function DockIcon({index}:{index:number}) {
+  const paths=[
+    "M4 4h16v12H9l-5 4V4Zm4 4h8m-8 4h5",
+    "M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h6",
+    "M4 12h4c4 0 3-6 7-6h5m-3-3 3 3-3 3M8 12c4 0 3 6 7 6h5m-3-3 3 3-3 3",
+    "M3 9l9-5 9 5v10H3V9Zm0 0 9 6 9-6"
+  ];
+  return <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={paths[index]}/></svg>;
 }
 
 export default function Workspace() {
@@ -365,26 +368,28 @@ export default function Workspace() {
       <a className="studio-skip" href="#studio-content">Skip to workspace</a>
       <aside className="studio-rail">
         <Link href="/" className="brand" aria-label="BriefReady home"><Image src="/briefready.svg" width={34} height={34} alt="" /><strong>BriefReady</strong></Link>
-        <nav className="stage-nav" aria-label="BriefReady workspace">
+
+        <Link className="rail-threads" href="/threads">Shared threads ↗</Link><span className="studio-rail-note">{isSample ? "Sample project" : "Drafts saved in this tab"}</span>
+      </aside>
+        <nav className="brief-dock" data-stage={stage} aria-label="BriefReady workspace">
           {studioSteps.map(({ path, label }, index) => stage === index || (draft && !working) || index === 0
             ? <Link href={path} key={path} aria-current={stage === index ? "step" : undefined}
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
                 goToStage(index);
-              }}><span aria-hidden="true" />{label}</Link>
-            : <span className="studio-stage-disabled" key={path}><i aria-hidden="true" />{label}</span>)}
+              }}><DockIcon index={index}/><span>{label}</span></Link>
+            : <span className="studio-stage-disabled" key={path}><DockIcon index={index}/><span>{label}</span></span>)}
         </nav>
-        <Link className="rail-threads" href="/threads">Shared threads ↗</Link><span className="studio-rail-note">{isSample ? "Sample project" : "Drafts saved in this tab"}</span>
-      </aside>
       <main className={"studio-main" + (stage === 0 ? " studio-intake" : "")} id="studio-content">
         <header className="studio-heading">
           <div>
-            <h1>{step.title}</h1>
+            <p className="stage-location">{step.label} <span> · 0{stage+1} / 04</span></p><h1>{step.title}</h1>
             <p>{step.hint}</p>
           </div>
           <div className="studio-heading-actions">
             {draft && stage === 1 && <button type="button" className="primary" onClick={() => goToStage(2)}>Rehearse launch</button>}
+            {draft && stage === 3 && <Link className="thread-share" href="/threads?from=handoff">Discuss in a thread</Link>}
             {draft && stage === 3 && <button type="button" className="primary" onClick={() => copy(exportBrief(draft), "Brief")}>Copy brief</button>}
           </div>
         </header>

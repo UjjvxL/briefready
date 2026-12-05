@@ -92,7 +92,7 @@ export default function Landing() {
     const motions = gsap.context(() => {
       gsap.from("[data-hero-line]", { y: 16, opacity: 0.65, duration: 0.58, stagger: 0.09, ease: "power3.out", clearProps: "all" });
     }, scene.current);
-    const lenis = new Lenis({ duration: 0.95, anchors: { offset: -18 }, stopInertiaOnNavigate: true });
+    const lenis = new Lenis({ duration: 0.95, anchors: { offset: -96 }, stopInertiaOnNavigate: true });
     const tick = (seconds: number) => lenis.raf(seconds * 1000);
     gsap.ticker.add(tick);
 
@@ -121,26 +121,28 @@ export default function Landing() {
             <Image src="/briefready.svg" alt="" width={36} height={36} /><span>Brief<span>Ready</span></span>
           </Link>
           <nav aria-label="Main navigation">
-            <a href="#rehearsal">Rehearsal</a>
-            <a href="#workflow">Workflow</a><Link href="/threads">Sign in</Link>
-          </nav>
-          <Link className="cinema-button cinema-nav-cta" href="/app">Open workspace</Link>
+            <a href="#main-content">Overview</a><a href="#rehearsal">Rehearsal</a>
+            <a href="#workflow">Workflow</a></nav><div className="mast-actions"><Link className="mast-login" href="/threads">Sign in</Link>
+          <Link className="cinema-button cinema-nav-cta" href="/app">Workspace <span aria-hidden="true">↗</span></Link></div>
         </div>
       </header>
       <main id="main-content">
         <section className="case-scroll" data-moving={motionOn}>
           <div className="cinema-hero case-pin" data-flashlight={lightOn} onPointerMove={handleLight}>
           <div className="cinema-beam" aria-hidden="true" />
+          <div className="clasp-reveal" aria-hidden="true">
+            <div className="clasp-aperture"><span className="clasp-face"><Image src="/briefready.svg" alt="" width={34} height={34} /></span></div>
+          </div>
           <div className="cinema-wrap cinema-hero-grid">
             <div className="cinema-hero-content">
               <h1>
-                <span className="cinema-headline-line"><span data-hero-line>Client message.</span></span>
-                <span className="cinema-headline-line"><em data-hero-line>Clear brief.</em></span>
+                <span className="cinema-headline-line"><span data-hero-line>From a request</span></span>
+                <span className="cinema-headline-line"><em data-hero-line>to a clear brief.</em></span>
               </h1>
-              <p>Check the scope, compare two build options, and share what you’ve agreed.</p>
+              <p>Turn a client’s words into deliverables, open questions, and a brief you can both agree on.</p>
               <div className="cinema-actions">
-                <Link className="cinema-button cinema-light" href="/app">Build a brief</Link>
-                <a className="cinema-text-link" href="#rehearsal">See an example</a>
+                <Link className="cinema-button cinema-light" href="/app">Start a brief <span aria-hidden="true">→</span></Link>
+                <a className="cinema-text-link" href="#rehearsal">Watch the rehearsal</a>
               </div>
             </div>
             <Briefcase />
