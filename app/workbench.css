@@ -1,15 +1,15 @@
 .workbench {
   --ink: #202b32;
   --muted: #52616b;
-  --canvas: #f5f6f4;
-  --paper: #fff;
+  --canvas: #f6efe8;
+  --paper: #fffaf5;
   --sand: #f4e8df;
   --copper: #934222;
   --copper-dark: #743317;
-  --rule: #d5dcdb;
+  --rule: #dfd1c5;
   --slate: #22333e;
   min-height: 100svh;
-  background: var(--canvas);
+  background: radial-gradient(ellipse at 88% 0, #bd75481a, transparent 54rem), var(--canvas);
   color: var(--ink);
   font:
     450 1rem/1.55 "Manrope Variable",
@@ -94,7 +94,7 @@
   align-items: center;
   gap: clamp(1rem, 4vw, 4rem);
   padding: 0.7rem clamp(1rem, 4vw, 4.5rem);
-  background: #fff;
+  background: #fcf7f1;
   border-bottom: 1px solid var(--rule);
   min-height: 66px;
 }
@@ -126,12 +126,12 @@
   min-height: 40px;
 }
 .workbar nav a[aria-current] {
-  background: #e9edef;
+  background: #f0dfd0;
   color: #243742;
 }
 .workbar nav a:hover {
   color: var(--ink);
-  background: #f2f4f3;
+  background: #f4eae1;
 }
 .work-account {
   margin-left: auto;

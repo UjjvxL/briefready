@@ -358,25 +358,23 @@ export default function Workspace() {
     <div className="workbench studio">
       <Workbar area="studio"/>
       <div className="studio-layout">
-        <aside className="studio-index">
-          <div className="index-head"><Glyph name="stack"/><strong>Draft studio</strong></div>
-          <nav className="step-index" data-stage={stage} aria-label="BriefReady workspace">
+          <nav className="studio-dock" aria-label="BriefReady workspace">
+            <div className="dock-track" data-stage={stage}>
             {studioSteps.map(({path,label},index)=>{
               const glyph=(["pen","file","fork","send"] as const)[index];
               const content=<><Glyph name={glyph}/><span>{label}</span></>;
               return stage===index || (draft&&!working) || index===0 ?
-                <Link key={path} href={path} aria-current={stage===index?"step":undefined} onClick={event=>{
+                <Link key={path} className="dock-step" href={path} aria-current={stage===index?"step":undefined} onClick={event=>{
                   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
                   event.preventDefault();goToStage(index);
-                }}>{content}</Link>:<span key={path} aria-disabled="true">{content}</span>;
+                }}>{content}</Link>:<span key={path} className="dock-step" aria-disabled="true">{content}</span>;
             })}
+            </div>
           </nav>
-          <small className="local-note"><Glyph name="lock" size={14}/>{isSample?"Sample project":"Private draft in this tab"}</small>
-        </aside>
         <main className="studio-main" id="work-content">
         <header className="studio-heading">
           <div>
-            <p className="stage-location">Draft studio <span>/</span> Step {stage+1} of 4</p><h1>{step.title}</h1>
+            <p className="stage-location">Step {stage+1} of 4 <span>/</span> {isSample?"Sample project":"Private draft in this tab"}</p><h1>{step.title}</h1>
             <p>{step.hint}</p>
           </div>
           <div className="studio-heading-actions">
