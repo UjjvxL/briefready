@@ -1,18 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  createClient,
+  type Session,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
+import { useEffect, useRef, useState } from "react";
 import { restoreWorkspace } from "../../lib/session";
 import { exportBrief } from "../../lib/domain";
+import { Workbar, Glyph } from "../workbench";
+import ThreadPreview from "./thread-preview";
 import ThreadFolio from "../thread-folio";
 import Dictate from "./dictate";
 import "./threads.css";
 
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-type Topic={id:string;title:string;owner_id:string;owner_role:string;peer_email:string;closed_at:string|null};
-type Entry={id:number;kind:string;body:string;author_id:string;created_at:string};
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+type Topic = {
+  id: string;
+  title: string;
+  owner_id: string;
+  owner_role: string;
+  peer_email: string;
+  closed_at: string | null;
+};
+type Entry = {
+  id: number;
+  kind: string;
+  body: string;
+  author_id: string;
+  created_at: string;
+};
 
 const returnKey = "briefready-google-return";
 
@@ -26,20 +45,29 @@ export default function Threads() {
   useEffect(() => {
     if (!url || !key) return;
     const callback = new URL(location.href);
-    const failure = callback.searchParams.has("error") || new URLSearchParams(callback.hash.slice(1)).has("error");
+    const failure =
+      callback.searchParams.has("error") ||
+      new URLSearchParams(callback.hash.slice(1)).has("error");
     if (callback.searchParams.has("code") || failure) {
       try {
-        const pending = new URLSearchParams(sessionStorage.getItem(returnKey) ?? "");
+        const pending = new URLSearchParams(
+          sessionStorage.getItem(returnKey) ?? "",
+        );
         sessionStorage.removeItem(returnKey);
         for (const name of ["topic", "from"]) {
           const value = pending.get(name);
           if (value) callback.searchParams.set(name, value);
         }
-      } catch { /* Continue without restoring the topic when storage is unavailable. */ }
+      } catch {
+        /* Continue without restoring the topic when storage is unavailable. */
+      }
       if (failure) {
-        for (const name of ["error", "error_code", "error_description"]) callback.searchParams.delete(name);
+        for (const name of ["error", "error_code", "error_description"])
+          callback.searchParams.delete(name);
         callback.hash = "";
-        setError("Google sign-in didn’t complete. Try again with the account invited to the thread.");
+        setError(
+          "Google sign-in didn’t complete. Try again with the account invited to the thread.",
+        );
       }
       history.replaceState(history.state, "", callback);
     }
@@ -47,7 +75,9 @@ export default function Threads() {
     const client = createClient(url, key, { auth: { flowType: "pkce" } });
     setDb(client);
     let active = true;
-    const { data } = client.auth.onAuthStateChange((_event, value) => setSession(value));
+    const { data } = client.auth.onAuthStateChange((_event, value) =>
+      setSession(value),
+    );
     void client.auth.getSession().then(() => {
       if (!active) return;
       // The SDK clears successful authorization codes. Clear failed codes as well.
@@ -55,7 +85,9 @@ export default function Threads() {
       if (current.searchParams.has("code")) {
         current.searchParams.delete("code");
         history.replaceState(history.state, "", current);
-        setError("This sign-in attempt has expired. Please continue with Google again.");
+        setError(
+          "This sign-in attempt has expired. Please continue with Google again.",
+        );
       }
       setReady(true);
     });
@@ -86,7 +118,8 @@ export default function Threads() {
           skipBrowserRedirect: true,
         },
       });
-      if (result.error || !result.data.url) throw result.error ?? new Error("Missing redirect URL");
+      if (result.error || !result.data.url)
+        throw result.error ?? new Error("Missing redirect URL");
       location.assign(result.data.url);
     } catch {
       setError("Couldn’t open Google sign-in. Please try again.");
@@ -95,98 +128,670 @@ export default function Threads() {
   }
 
   return (
-    <main className="correspondence">
-      <header>
-        <Link href="/">BriefReady</Link>
-        <Link href="/app">Draft workspace</Link>
-        {session && <button type="button" onClick={async () => {
-          const result = await db?.auth.signOut({ scope: "local" });
-          if (result?.error) setError("Couldn’t sign out. Please try again.");
-        }}>Sign out</button>}
-      </header>
-      {session && db ? <Inbox key={session.user.id} db={db} session={session} /> : (
-        <section className="login-spread">
-          <aside className="folio-cover"><ThreadFolio /><h2>Shared threads</h2>
-            <p>Keep each client request, reply, and decision together in one conversation.</p>
-          </aside>
-          <div className="letter login">
-            <h1>Sign in to shared threads.</h1>
-            <p>Choose the Google account that matches the email on your invitation.</p>
-            <button className="google-sign-in" type="button" disabled={!ready || busy} onClick={() => void signIn()}>
-              {busy ? "Opening Google…" : "Continue with Google"}
+    <div className="workbench correspondence">
+      <Workbar
+        area="threads"
+        account={
+          session && (
+            <button
+              type="button"
+              onClick={async () => {
+                const result = await db?.auth.signOut({ scope: "local" });
+                if (result?.error)
+                  setError("Couldn’t sign out. Please try again.");
+              }}
+            >
+              Sign out
             </button>
-            {(!url || !key) && <p role="status">Shared thread sign-in is awaiting service configuration.</p>}
+          )
+        }
+      />
+      <main id="work-content" className="thread-main">
+        {error && (
+          <p className="thread-alert" role="alert">
+            {error}
+          </p>
+        )}
+        {session && db ? (
+          <Inbox key={session.user.id} db={db} session={session} />
+        ) : (
+          <div className="thread-gateway">
+            <section className="access-copy">
+              <span className="meta-label">
+                <Glyph name="lock" size={15} /> Private workspace
+              </span>
+              <h1>
+                Shared <em>threads.</em>
+              </h1>
+              <p>
+                Keep the client’s request, your reply, and the decision you
+                reach in one place.
+              </p>
+              <div className="signin-controls">
+                <button
+                  type="button"
+                  className="primary button-icon"
+                  disabled={!ready || busy}
+                  onClick={() => void signIn()}
+                >
+                  {busy ? "Opening Google…" : "Continue with Google"}
+                  <Glyph name="next" />
+                </button>
+                <small>
+                  Joining a topic? Use the Google account that was invited.
+                </small>
+                {(!url || !key) && (
+                  <small role="status">
+                    Sign-in is awaiting service configuration.
+                  </small>
+                )}
+              </div>
+            </section>
+            <ThreadPreview />
           </div>
-        </section>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </main>
+        )}
+      </main>
+    </div>
   );
 }
-
-function Inbox({db,session}:{db:SupabaseClient;session:Session}){
- const [topics,setTopics]=useState<Topic[]>([]),[id,pick]=useState(""),[entries,setEntries]=useState<Entry[]>([]);
- const [peer,setPeer]=useState(""),[role,setRole]=useState("Builder"),[title,setTitle]=useState("");
- const [body,setBody]=useState(""),[kind,setKind]=useState("Request"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[revision,refresh]=useState(0);
- const [search,setSearch]=useState(""),[notice,setNotice]=useState(""),[handoff,setHandoff]=useState("");
- useEffect(()=>{
-  const query=new URLSearchParams(location.search);
-  const topic=query.get("topic");
-  if(topic && /^[0-9a-f-]{36}$/i.test(topic))pick(topic);
-  if(query.get("from")==="handoff"){
-   try {
-    const saved=restoreWorkspace(sessionStorage.getItem("briefready-draft-v1")??"null");
-    if(saved?.draft)setHandoff(exportBrief(saved.draft));
-   } catch {setNotice("Open your handoff in this tab to attach it.");}
-  }
- },[]);
- async function copyLink(){
-  try{const link=new URL("/threads",location.origin);link.searchParams.set("topic",id);
-   await navigator.clipboard.writeText(link.href);setNotice("Link copied. Share it with the other participant.");}
-  catch {setNotice("Copy the topic address from your browser.");}
- }
- const visibleTopics=topics.filter(topic=>topic.title.toLowerCase().includes(search.trim().toLowerCase()));
- const current=topics.find(t=>t.id===id);
- useEffect(()=>{
-  let live=true;
-  async function poll(){
-   try{
-    const {data,error}=await db.from("topics").select("*").order("created_at",{ascending:false});
-    if(error)throw error;if(!live)return;setTopics(data??[]);
-    if(id&&!data.some(topic=>topic.id===id)){setNotice("This topic is unavailable for "+session.user.email+". Sign in with the Google account that was invited.");pick("");return;}
-    if(id){
-     const history:Entry[]=[];let cursor=0;
-     for(;;){const batch=await db.from("topic_events").select("*").eq("topic_id",id).gt("id",cursor).order("id").limit(250);
-      if(batch.error)throw batch.error;if(!live)return;history.push(...batch.data);if(batch.data.length<250)break;cursor=history[history.length-1].id;}
-     setEntries(history);
+function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
+  const [mode, setMode] = useState<"list" | "read" | "new">("list");
+  const [scope, setScope] = useState<"All" | "Open" | "Closed">("All");
+  const [loaded, setLoaded] = useState(false),
+    [historyReady, setHistoryReady] = useState(false);
+  const readingHeading = useRef<HTMLHeadingElement>(null);
+  const queueHeading = useRef<HTMLHeadingElement>(null);
+  const userNavigated = useRef(false);
+  const timeline = useRef<HTMLOListElement>(null);
+  const followLatest = useRef(true);
+  const [topics, setTopics] = useState<Topic[]>([]),
+    [id, pick] = useState(""),
+    [entries, setEntries] = useState<Entry[]>([]);
+  const [peer, setPeer] = useState(""),
+    [role, setRole] = useState("Builder"),
+    [title, setTitle] = useState("");
+  const [body, setBody] = useState(""),
+    [kind, setKind] = useState("Request"),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [revision, refresh] = useState(0);
+  const [search, setSearch] = useState(""),
+    [notice, setNotice] = useState(""),
+    [handoff, setHandoff] = useState("");
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const topic = query.get("topic");
+    if (topic && /^[0-9a-f-]{36}$/i.test(topic)) {
+      pick(topic);
+      setMode("read");
     }
-   }catch(e){if(live)setError(e instanceof Error?e.message:"Could not refresh conversation.");}
-   if(live)timer=setTimeout(poll,4000);
+    if (query.get("from") === "handoff") {
+      try {
+        const saved = restoreWorkspace(
+          sessionStorage.getItem("briefready-draft-v1") ?? "null",
+        );
+        if (saved?.draft) setHandoff(exportBrief(saved.draft));
+      } catch {
+        setNotice("Open your handoff in this tab to attach it.");
+      }
+    }
+  }, []);
+  async function copyLink() {
+    try {
+      const link = new URL("/threads", location.origin);
+      link.searchParams.set("topic", id);
+      await navigator.clipboard.writeText(link.href);
+      setNotice("Link copied. Share it with the other participant.");
+    } catch {
+      setNotice("Copy the topic address from your browser.");
+    }
   }
-  let timer:ReturnType<typeof setTimeout>;void poll();return()=>{live=false;clearTimeout(timer);};
- },[db,id,revision,session.user.email]);
- function select(value:string){
-  if(value!==id && body.trim() && !window.confirm("Discard this unsent message and switch topics?"))return;
-  const link=new URL(location.href);if(value)link.searchParams.set("topic",value);else link.searchParams.delete("topic");
-  history.replaceState(null,"",link);setNotice("");pick(value);setEntries([]);setBody("");setKind("Reply");setError("");}
- async function act(action:"Create"|"Send"|"Close"){
-  if(busy)return;setBusy(true);setError("");
-  try{
-   if(action==="Create"){
-    const result=await db.from("topics").insert({title:title.trim(),owner_role:role,peer_email:peer.trim().toLowerCase()}).select().single();
-    if(result.error)throw result.error;setTopics(old=>[result.data,...old.filter(t=>t.id!==result.data.id)]);select(result.data.id);setKind("Request");setTitle("");setPeer("");
-   }else{
-    const result=await db.rpc("record_topic_event",{topic:id,action:action==="Close"?"Close":kind,message:body});if(result.error)throw result.error;if(action==="Send"){setBody("");setKind("Reply");}
-   }
-   refresh(n=>n+1);
-  }catch(e){setError((e as {message?:string}).message??"Please try again.");}finally{setBusy(false);}
- }
- return <section><h1>Shared threads</h1>{handoff&&<p className="attached-banner">Your handoff is ready. Choose a topic or create one to share it.</p>}
- <div className="mail-layout"><aside className="topic-shelf"><button disabled={busy} onClick={()=>select("")}>New topic ＋</button><label>Find a topic<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by title"/></label><nav aria-label="Topics">{visibleTopics.map(t=><button disabled={busy} aria-current={t.id===id?"page":undefined} key={t.id} onClick={()=>select(t.id)}>{t.title}{t.closed_at?" · Closed":""}</button>)}</nav></aside>
- <article className="letter">{!current?<form onSubmit={e=>{e.preventDefault();void act("Create");}}><h2>Start a topic</h2><label>Topic<input required maxLength={160} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Your role<select value={role} onChange={e=>setRole(e.target.value)}><option>Builder</option><option>Client</option></select></label><label>Other participant’s email<input type="email" required value={peer} onChange={e=>setPeer(e.target.value)}/></label><p>Ask them to sign in with this address to see the conversation.</p><button disabled={busy}>Create topic</button></form>:<>
- <div className="topic-toolbar"><button type="button" onClick={copyLink}>Copy topic link</button></div><small>{current.closed_at?"Closed topic":"Open topic"}</small><h2>{current.title}</h2><ol className="event-timeline">{entries.map(m=><li key={m.id} data-mine={m.author_id===session.user.id}><small>{m.author_id===current.owner_id?current.owner_role:current.owner_role==="Client"?"Builder":"Client"}{m.author_id===session.user.id?" (you)":""} · {m.kind} · {new Date(m.created_at).toLocaleString()}</small><p>{m.body}</p></li>)}</ol>
- {!current.closed_at&&<form onSubmit={e=>{e.preventDefault();void act("Send");}}><label>Message type<select value={kind} onChange={e=>setKind(e.target.value)}>{["Request","Reply","Update"].map(v=><option key={v}>{v}</option>)}</select></label>
- {handoff&&<button type="button" disabled={!!body.trim()} onClick={()=>{setBody(handoff);setKind("Update");}}>Insert handoff for review</button>}
- <label>Your message<textarea maxLength={16000} required value={body} onChange={e=>setBody(e.target.value)}/></label>{body.length>16000&&<small>Shorten this message to 16,000 characters before sending.</small>}<Dictate key={id} append={s=>setBody(v=>(v+" "+s).trim().slice(0,16000))}/><div><button disabled={busy||!body.trim()||body.length>16000}>Send message</button> <button type="button" disabled={busy} onClick={()=>{if(confirm("Close this topic for both participants? Its history will stay available."))void act("Close");}}>Close topic</button></div></form>}</>}
- <p role="status">{notice}</p>{error&&<p role="alert">{error}</p>}</article></div></section>;
+  const visibleTopics = topics.filter(
+    (topic) =>
+      topic.title.toLowerCase().includes(search.trim().toLowerCase()) &&
+      (scope === "All" || (scope === "Closed") === Boolean(topic.closed_at)),
+  );
+  const current = topics.find((t) => t.id === id);
+  useEffect(() => {
+    let live = true;
+    async function poll() {
+      try {
+        const { data, error } = await db
+          .from("topics")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) throw error;
+        if (!live) return;
+        setTopics(data ?? []);
+        setLoaded(true);
+        if (id && !data.some((topic) => topic.id === id)) {
+          setNotice(
+            "This topic is unavailable for " +
+              session.user.email +
+              ". Sign in with the Google account that was invited.",
+          );
+          pick("");
+          setMode("list");
+          return;
+        }
+        if (id) {
+          const history: Entry[] = [];
+          let cursor = 0;
+          for (;;) {
+            const batch = await db
+              .from("topic_events")
+              .select("*")
+              .eq("topic_id", id)
+              .gt("id", cursor)
+              .order("id")
+              .limit(250);
+            if (batch.error) throw batch.error;
+            if (!live) return;
+            history.push(...batch.data);
+            if (batch.data.length < 250) break;
+            cursor = history[history.length - 1].id;
+          }
+          setEntries(history);
+          setHistoryReady(true);
+        }
+      } catch (e) {
+        if (live)
+          setError(
+            e instanceof Error ? e.message : "Could not refresh conversation.",
+          );
+      }
+      if (live) timer = setTimeout(poll, 4000);
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    void poll();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [db, id, revision, session.user.email]);
+  useEffect(() => {
+    if (!userNavigated.current) return;
+    const heading =
+      mode === "list" ? queueHeading.current : readingHeading.current;
+    heading?.focus({ preventScroll: true });
+  }, [mode, id]);
+  useEffect(() => {
+    const list = timeline.current;
+    if (list && followLatest.current) list.scrollTop = list.scrollHeight;
+  }, [entries.length, id]);
+  function select(
+    value: string,
+    nextMode: "list" | "read" | "new" = value ? "read" : "new",
+  ) {
+    if (
+      (value !== id || nextMode !== mode) &&
+      body.trim() &&
+      !window.confirm("Discard this unsent message and switch topics?")
+    )
+      return;
+    if (value === id && nextMode === mode) return;
+    followLatest.current = true;
+    userNavigated.current = true;
+    setMode(nextMode);
+    setHistoryReady(false);
+    const link = new URL(location.href);
+    if (value) link.searchParams.set("topic", value);
+    else link.searchParams.delete("topic");
+    history.replaceState(null, "", link);
+    setNotice("");
+    pick(value);
+    setEntries([]);
+    setBody("");
+    setKind("Reply");
+    setError("");
+  }
+  async function act(action: "Create" | "Send" | "Close") {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (action === "Create") {
+        if (peer.trim().toLowerCase() === session.user.email?.toLowerCase())
+          throw new Error("Use the other participant’s email address.");
+        const result = await db
+          .from("topics")
+          .insert({
+            title: title.trim(),
+            owner_role: role,
+            peer_email: peer.trim().toLowerCase(),
+          })
+          .select()
+          .single();
+        if (result.error) throw result.error;
+        setTopics((old) => [
+          result.data,
+          ...old.filter((t) => t.id !== result.data.id),
+        ]);
+        select(result.data.id);
+        setKind("Request");
+        setTitle("");
+        setPeer("");
+      } else {
+        const result = await db.rpc("record_topic_event", {
+          topic: id,
+          action: action === "Close" ? "Close" : kind,
+          message: body,
+        });
+        if (result.error) throw result.error;
+        if (action === "Send") {
+          followLatest.current = true;
+          setBody("");
+          setKind("Reply");
+        }
+      }
+      refresh((n) => n + 1);
+    } catch (e) {
+      setError((e as { message?: string }).message ?? "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const openCount = topics.filter((topic) => !topic.closed_at).length;
+  const stateText = !loaded
+    ? "Loading topics…"
+    : topics.length === 0
+      ? "Your inbox is empty."
+      : visibleTopics.length === 0
+        ? "No matching topics."
+        : "";
+  return (
+    <section className="inbox" data-mode={mode}>
+      <header className="inbox-heading">
+        <div>
+          <h1>Shared threads</h1>
+          <p>{session.user.email}</p>
+        </div>
+        <button
+          className="primary button-icon"
+          type="button"
+          disabled={busy}
+          onClick={() => select("", "new")}
+        >
+          <Glyph name="plus" />
+          New topic
+        </button>
+      </header>
+      {handoff && mode !== "read" && (
+        <p className="attached-banner">
+          <Glyph name="file" /> Your handoff is ready. Choose a topic or create
+          one to share it.
+        </p>
+      )}
+      <div className="mail-layout" data-mode={mode}>
+        <aside className="topic-shelf">
+          <div className="queue-title">
+            <h2 ref={queueHeading} tabIndex={-1}>
+              Inbox
+            </h2>
+            <span>{topics.length}</span>
+          </div>
+          <label className="topic-search">
+            <Glyph name="search" />
+            <input
+              aria-label="Find a topic"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Find a topic…"
+            />
+          </label>
+          <div className="queue-filter" role="group" aria-label="Filter topics">
+            {(["All", "Open", "Closed"] as const).map((item) => (
+              <button
+                type="button"
+                key={item}
+                aria-pressed={item === scope}
+                onClick={() => setScope(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <nav aria-label="Topics">
+            {visibleTopics.map((topic) => (
+              <button
+                type="button"
+                disabled={busy}
+                aria-current={topic.id === id ? "page" : undefined}
+                key={topic.id}
+                onClick={() => select(topic.id)}
+              >
+                <Glyph name={topic.closed_at ? "check" : "threads"} />
+                <span>
+                  <strong>{topic.title}</strong>
+                  <small>
+                    {topic.closed_at ? "Closed" : "Open"} ·{" "}
+                    {topic.owner_id === session.user.id
+                      ? topic.peer_email
+                      : "Shared with you"}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </nav>
+          {stateText && (
+            <p className="queue-note" role="status">
+              {stateText}
+            </p>
+          )}
+        </aside>
+        <article className="reading-pane">
+          {mode !== "list" && (
+            <button
+              className="queue-back button-icon"
+              type="button"
+              disabled={busy}
+              onClick={() => select("", "list")}
+            >
+              <Glyph name="back" />
+              Inbox
+            </button>
+          )}
+          {mode === "new" ? (
+            <form
+              className="topic-create"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act("Create");
+              }}
+            >
+              <span className="meta-label">
+                <Glyph name="lock" /> Two participants
+              </span>
+              <h2 ref={readingHeading} tabIndex={-1}>
+                Start a topic
+              </h2>
+              <label>
+                Topic
+                <input
+                  required
+                  maxLength={160}
+                  placeholder="e.g. Booking page launch"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+              <label>
+                Other participant’s email
+                <input
+                  type="email"
+                  required
+                  maxLength={320}
+                  autoComplete="off"
+                  placeholder="name@example.com"
+                  value={peer}
+                  onChange={(e) => setPeer(e.target.value)}
+                />
+              </label>
+              <small>
+                Share the topic link with them after creating it. They’ll sign
+                in with this address.
+              </small>
+              <fieldset className="role-picker">
+                <legend>Your role</legend>
+                {["Builder", "Client"].map((value) => (
+                  <label key={value}>
+                    <input
+                      type="radio"
+                      name="role"
+                      value={value}
+                      checked={role === value}
+                      onChange={() => setRole(value)}
+                    />
+                    {value}
+                  </label>
+                ))}
+              </fieldset>
+              <div className="create-actions">
+                <button
+                  className="primary"
+                  disabled={busy || !title.trim() || !peer.trim()}
+                >
+                  Create topic
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => select("", "list")}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : mode === "read" && current ? (
+            <>
+              <header className="reading-head">
+                <div className="thread-state">
+                  <i data-closed={!!current.closed_at} />
+                  {current.closed_at ? "Closed topic" : "Open topic"}
+                </div>
+                <h2 ref={readingHeading} tabIndex={-1}>
+                  {current.title}
+                </h2>
+                <div className="reader-tools">
+                  <span>
+                    {current.owner_id === session.user.id
+                      ? current.peer_email
+                      : "Shared with you"}
+                  </span>
+                  <button
+                    type="button"
+                    className="button-icon"
+                    onClick={copyLink}
+                  >
+                    <Glyph name="link" size={15} />
+                    Copy topic link
+                  </button>
+                  {!current.closed_at && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Close this topic for both participants? Its history will stay available.",
+                          )
+                        )
+                          void act("Close");
+                      }}
+                    >
+                      Close topic
+                    </button>
+                  )}
+                </div>
+              </header>
+              <ol
+                className="event-timeline"
+                ref={timeline}
+                tabIndex={entries.length ? 0 : undefined}
+                aria-label="Conversation history"
+                onScroll={(event) => {
+                  const list = event.currentTarget;
+                  followLatest.current =
+                    list.scrollHeight - list.scrollTop - list.clientHeight < 36;
+                }}
+              >
+                {entries.map((message) => {
+                  const author =
+                    message.author_id === current.owner_id
+                      ? current.owner_role
+                      : current.owner_role === "Client"
+                        ? "Builder"
+                        : "Client";
+                  return (
+                    <li
+                      key={message.id}
+                      data-mine={message.author_id === session.user.id}
+                    >
+                      <span className="author-mark" aria-hidden="true">
+                        {author[0]}
+                      </span>
+                      <div>
+                        <div className="message-meta">
+                          <strong>
+                            {author}
+                            {message.author_id === session.user.id
+                              ? " (you)"
+                              : ""}
+                          </strong>
+                          <span>{message.kind}</span>
+                          <time dateTime={message.created_at}>
+                            {new Date(message.created_at).toLocaleString(
+                              undefined,
+                              {
+                                month: "short",
+                                day: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              },
+                            )}
+                          </time>
+                        </div>
+                        <p>{message.body}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+              {!entries.length && (
+                <p className="first-message">
+                  {current.closed_at
+                    ? "This topic is closed."
+                    : !historyReady
+                      ? "Loading conversation…"
+                      : "The conversation starts here. Send the first request below."}
+                </p>
+              )}
+              {!current.closed_at && (
+                <form
+                  className="thread-composer"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void act("Send");
+                  }}
+                >
+                  <div
+                    className="compose-types"
+                    role="group"
+                    aria-label="Message type"
+                  >
+                    {["Request", "Reply", "Update"].map((item) => (
+                      <button
+                        type="button"
+                        key={item}
+                        aria-pressed={kind === item}
+                        onClick={() => setKind(item)}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                  {handoff && (
+                    <button
+                      className="insert-handoff"
+                      type="button"
+                      disabled={!!body.trim()}
+                      onClick={() => {
+                        setBody(handoff);
+                        setKind("Update");
+                      }}
+                    >
+                      Insert handoff for review
+                    </button>
+                  )}
+                  <textarea
+                    onKeyDown={(event) => {
+                      if (
+                        (event.ctrlKey || event.metaKey) &&
+                        event.key === "Enter" &&
+                        !event.nativeEvent.isComposing &&
+                        body.trim() &&
+                        body.length <= 16000 &&
+                        !busy
+                      ) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    aria-label="Your message"
+                    placeholder={
+                      kind === "Reply"
+                        ? "Write a reply…"
+                        : kind === "Update"
+                          ? "Share what changed…"
+                          : "What do you need?"
+                    }
+                    maxLength={16000}
+                    required
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                  />
+                  {body.length > 16000 && (
+                    <small>
+                      Shorten this message to 16,000 characters before sending.
+                    </small>
+                  )}
+                  <div className="composer-footer">
+                    <Dictate
+                      key={id}
+                      append={(s) =>
+                        setBody((v) => (v + " " + s).trim().slice(0, 16000))
+                      }
+                    />
+                    <button
+                      className="primary button-icon"
+                      disabled={busy || !body.trim() || body.length > 16000}
+                    >
+                      Send message
+                      <Glyph name="send" size={15} />
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          ) : (
+            <div className="inbox-idle">
+              <div className="idle-art" aria-hidden="true">
+                <ThreadFolio />
+              </div>
+              <h2>
+                {mode === "read"
+                  ? "Opening topic…"
+                  : topics.length
+                    ? "Choose a conversation"
+                    : "Your first shared thread"}
+              </h2>
+              <p>
+                {topics.length
+                  ? openCount +
+                    " open · " +
+                    (topics.length - openCount) +
+                    " closed"
+                  : "Start with one project question. Invite the person who can answer it."}
+              </p>
+              {mode === "list" && !topics.length && loaded && (
+                <button type="button" onClick={() => select("", "new")}>
+                  Start a topic
+                </button>
+              )}
+            </div>
+          )}
+        </article>
+      </div>
+      <div className="inbox-status" role="status">
+        {notice}
+      </div>
+      {error && (
+        <p className="thread-alert" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
 }

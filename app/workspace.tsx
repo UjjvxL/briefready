@@ -1,7 +1,8 @@
 "use client";
 
 import ScopeDeck from "./scope-deck";
-import Image from "next/image";
+import { Workbar, Glyph } from "./workbench";
+import Dictate from "./threads/dictate";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -19,10 +20,10 @@ import BookingRehearsal, { deadlineTitle } from "./booking-rehearsal";
 import { DecisionRehearsal, DecisionReplyReview } from "./decision-rehearsal";
 
 const studioSteps = [
-  { path: "/app", label: "Request", title: "Start with the client’s words.", hint: "Paste a message, email, or notes from a call." },
-  { path: "/app/brief", label: "Brief", title: "Review the brief.", hint: "Check the requirements against the original message." },
-  { path: "/app/rehearsal", label: "Rehearsal", title: "Compare the options.", hint: "See what each option needs before you commit to a launch." },
-  { path: "/app/handoff", label: "Handoff", title: "Prepare the handoff.", hint: "Review any reply, then share what’s agreed and what’s still open." },
+  { path: "/app", label: "Request", title: "Capture the request", hint: "Start with the client’s own words. Paste a message or dictate your notes." },
+  { path: "/app/brief", label: "Brief", title: "Review the brief", hint: "Compare each requirement with the original message before marking it reviewed." },
+  { path: "/app/rehearsal", label: "Rehearsal", title: "Launch rehearsal", hint: "Try each option and check what it means for delivery." },
+  { path: "/app/handoff", label: "Handoff", title: "Prepare the handoff", hint: "Share the decisions, deliverables, and questions that still need an answer." },
 ] as const;
 const sessionKey = "briefready-draft-v1";
 
@@ -215,16 +216,6 @@ function Handoff({ draft }: { draft: Draft }) {
   );
 }
 
-function DockIcon({index}:{index:number}) {
-  const paths=[
-    "M4 4h16v12H9l-5 4V4Zm4 4h8m-8 4h5",
-    "M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h6",
-    "M4 12h4c4 0 3-6 7-6h5m-3-3 3 3-3 3M8 12c4 0 3 6 7 6h5m-3-3 3 3-3 3",
-    "M3 9l9-5 9 5v10H3V9Zm0 0 9 6 9-6"
-  ];
-  return <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={paths[index]}/></svg>;
-}
-
 export default function Workspace() {
   const router = useRouter();
   const pathname = usePathname();
@@ -337,7 +328,7 @@ export default function Workspace() {
       await navigator.clipboard.writeText(text);
       setFeedback(name + " copied.");
     } catch {
-      if (name === "Brief") setFeedback("Open View copyable text to copy the brief manually.");
+      if (name === "Brief") setFeedback("Open Plain text to copy the brief manually.");
       else if (name === "Questions") setFeedback("Select the questions and copy them manually.");
       else setFeedback("Clipboard access failed. Select and copy the decision details manually.");
     }
@@ -364,27 +355,28 @@ export default function Workspace() {
   }
 
   return (
-    <div className="studio">
-      <a className="studio-skip" href="#studio-content">Skip to workspace</a>
-      <aside className="studio-rail">
-        <Link href="/" className="brand" aria-label="BriefReady home"><Image src="/briefready.svg" width={34} height={34} alt="" /><strong>BriefReady</strong></Link>
-
-        <Link className="rail-threads" href="/threads">Shared threads ↗</Link><span className="studio-rail-note">{isSample ? "Sample project" : "Drafts saved in this tab"}</span>
-      </aside>
-        <nav className="brief-dock" data-stage={stage} aria-label="BriefReady workspace">
-          {studioSteps.map(({ path, label }, index) => stage === index || (draft && !working) || index === 0
-            ? <Link href={path} key={path} aria-current={stage === index ? "step" : undefined}
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                goToStage(index);
-              }}><DockIcon index={index}/><span>{label}</span></Link>
-            : <span className="studio-stage-disabled" key={path}><DockIcon index={index}/><span>{label}</span></span>)}
-        </nav>
-      <main className={"studio-main" + (stage === 0 ? " studio-intake" : "")} id="studio-content">
+    <div className="workbench studio">
+      <Workbar area="studio"/>
+      <div className="studio-layout">
+        <aside className="studio-index">
+          <div className="index-head"><Glyph name="stack"/><strong>Draft studio</strong></div>
+          <nav className="step-index" data-stage={stage} aria-label="BriefReady workspace">
+            {studioSteps.map(({path,label},index)=>{
+              const glyph=(["pen","file","fork","send"] as const)[index];
+              const content=<><Glyph name={glyph}/><span>{label}</span></>;
+              return stage===index || (draft&&!working) || index===0 ?
+                <Link key={path} href={path} aria-current={stage===index?"step":undefined} onClick={event=>{
+                  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+                  event.preventDefault();goToStage(index);
+                }}>{content}</Link>:<span key={path} aria-disabled="true">{content}</span>;
+            })}
+          </nav>
+          <small className="local-note"><Glyph name="lock" size={14}/>{isSample?"Sample project":"Private draft in this tab"}</small>
+        </aside>
+        <main className="studio-main" id="work-content">
         <header className="studio-heading">
           <div>
-            <p className="stage-location">{step.label} <span> · 0{stage+1} / 04</span></p><h1>{step.title}</h1>
+            <p className="stage-location">Draft studio <span>/</span> Step {stage+1} of 4</p><h1>{step.title}</h1>
             <p>{step.hint}</p>
           </div>
           <div className="studio-heading-actions">
@@ -397,9 +389,11 @@ export default function Workspace() {
         <div ref={activePanel} role="region" className="active-panel" tabIndex={-1} aria-label={step.label}>
         {stage === 0 && <section className="intake-surface">
           <div className="intake-editor">
-              <label>Client request<textarea aria-label="Client request" rows={8} maxLength={12000} value={source} disabled={working}
+              <div className="editor-label"><Glyph name="quote"/><strong>Client request</strong></div>
+              <label><textarea aria-label="Client request" rows={7} maxLength={12000} value={source} disabled={working}
                 placeholder="We need the new booking page live by December 11…"
                 onChange={(event) => setSource(event.target.value)} /></label>
+              <div className="intake-tools"><Dictate append={words=>setSource(value=>(value+" "+words).trim().slice(0,12000))}/><small>{source.length.toLocaleString()} / 12,000</small></div>
               <div className="intake-actions">
                 <details className="intake-options">
                   <summary>Draft options</summary>
@@ -411,7 +405,7 @@ export default function Workspace() {
                   </div>
                 </details>
                 <button type="button" className="primary" disabled={!source.trim() || working}
-                  onClick={() => loadDraft({ source, items: draftLocally(source), booking: null, reply: null })}>Build draft</button>
+                  onClick={() => loadDraft({ source, items: draftLocally(source), booking: null, reply: null })}>Build draft <Glyph name="next" size={16}/></button>
               </div>
               {draft && <p className="field-note">Building a draft replaces the brief open in this tab.</p>}
               {error && <p className="notice blocked" role="alert">{error}</p>}
@@ -424,7 +418,8 @@ export default function Workspace() {
         </Panel>}
 
         {draft && stage === 1 && <div className="workspace-grid brief-grid">
-          <Panel title="Editable brief">
+          <Panel title="Requirements">
+                <p className="review-count">{items.filter(item=>item.reviewed).length} of {items.length} reviewed</p>
                 <div className="filter-row" role="group" aria-label="Filter brief items">
                   {(["all", ...statuses] as const).map((status) => (
                     <button type="button" key={status} aria-pressed={filter === status} onClick={() => setFilter(status)}>
@@ -445,12 +440,12 @@ export default function Workspace() {
             <div ref={original} role="region" aria-label="Original message" tabIndex={-1}>
               <Panel title="Original message"><Evidence source={draft.source} quote={quote} /></Panel>
             </div>
-            {questions.length > 0 && <details className="panel studio-disclosure questions-disclosure">
-              <summary>Questions to ask <span>{questions.length}</span></summary>
+            {questions.length > 0 && <section className="panel questions-disclosure">
+              <h2>Questions to ask</h2>
               <ol className="question-list">{questions.map(({ text, priority }) =>
                 <li key={text}>{text} <span className={"pill " + priority}>{priorityLabels[priority]}</span></li>)}</ol>
               <button type="button" onClick={() => copy(questions.map(({ text }) => text).join("\n"), "Questions")}>Copy questions</button>
-            </details>}
+            </section>}
           </aside>
         </div>}
 
@@ -490,6 +485,7 @@ export default function Workspace() {
         </div>
         <div className="studio-feedback" role="status">{feedback}</div>
       </main>
+      </div>
     </div>
   );
 }
