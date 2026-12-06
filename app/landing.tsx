@@ -178,7 +178,7 @@ export default function Landing() {
           </div>
         </section>
       </main>
-      <footer className="cinema-wrap cinema-footer"><span>BriefReady</span><span>Built by Ujjval Dubey · Team Single Thread</span></footer>
+      <footer className="cinema-wrap cinema-footer"><span>BriefReady</span><span>Built by Ujjval Dubey · Team Single Thread</span><Link href="/privacy">Privacy</Link></footer>
     </div>
   );
 }

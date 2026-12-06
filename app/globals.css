@@ -178,3 +178,11 @@ details > :not(summary) { margin-top: .6rem; }
   .stage-nav { gap: .15rem; }
   .stage-nav button { padding-inline: .55rem; }
 }
+
+.privacy-page{max-width:45rem;margin:0 auto;padding:3rem 1.3rem 5rem}
+.privacy-page h1{margin:2rem 0 1.3rem;font:500 clamp(2.75rem,8vw,4.7rem)/1 "Fraunces Variable",Georgia,serif;color:var(--ink)}
+.privacy-page section{border-top:1px solid var(--rule);padding:1.35rem 0}
+.privacy-page h2{font:550 1.45rem/1.2 "Fraunces Variable",Georgia,serif;margin-bottom:.65rem}
+.privacy-page p+p{margin-top:.85rem}
+.privacy-page a{color:var(--copper-dark)}
+.cinema-footer a{text-decoration:underline;text-underline-offset:.22em}

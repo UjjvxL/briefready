@@ -28,3 +28,7 @@
 .letter .event-timeline li[data-mine=true]{border-color:#aa623f;background:#f7e8d7}
 .event-timeline small{color:#685046}.event-timeline p{margin-top:.45rem}
 .attached-banner{padding:.85rem 1rem;background:#e6eddf;border-left:3px solid #697f59;margin-bottom:1rem}
+
+.correspondence .google-sign-in {margin-top:1.5rem;min-height:48px;padding-inline:1.35rem;background:#613922;border-color:#613922;color:#fffdf8;font-weight:700}
+.correspondence .google-sign-in:hover:not(:disabled) {background:#482b1e;color:#fffdf8}
+.correspondence .google-sign-in:disabled {opacity:.65}

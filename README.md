@@ -62,8 +62,12 @@ See [Product direction](PRODUCT.md) for the competitor review, completed Round 2
 
 Ask a few freelancers or builders to run the sample without coaching. Ask what blocks launch, what they would ask the client next, and what still needs checking after the reply. Note where they hesitate. If they want to try their own example, ask them to remove client names and private details first.
 
-### Shared threads and email codes
+### Shared threads with Google sign-in
 
-Run `supabase/threads.sql` once in a new Supabase project's SQL editor. Enable Email auth and new user registrations. In the Magic Link email template, include `{{ .Token }}` so the user receives a code. Configure a production SMTP sender for delivery to external participants. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY locally and in the hosting environment, then rebuild. Use the public publishable key. The app never needs a service-role key.
+1. Apply `supabase/threads.sql` once in the project's SQL editor.
+2. Create a Google OAuth web client. Add the deployed app origin to Authorized JavaScript origins and the Supabase Google provider callback to Authorized redirect URIs.
+3. Enable Google in Supabase Auth and enter the client credentials there. Set the production Site URL and allow its exact `/threads` redirect URL. Add localhost origins and redirect URLs separately for development.
+4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the app and rebuild. Keep the Google client secret in Supabase.
+
 
 Open /threads with two distinct verified accounts in separate browser profiles. Create a topic using the second account's email. Both accounts can send requests, replies and work updates. The inbox refreshes every four seconds. Closing preserves the history and prevents further posts. Participation is attached to the invited mailbox. Participants share the sign-in link themselves. Dictation uses browser speech recognition where supported and inserts editable text before sending.

@@ -14,30 +14,114 @@ const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 type Topic={id:string;title:string;owner_id:string;owner_role:string;peer_email:string;closed_at:string|null};
 type Entry={id:number;kind:string;body:string;author_id:string;created_at:string};
 
-export default function Threads(){
- const [db,setDb]=useState<SupabaseClient|null>(null),[session,setSession]=useState<Session|null>(null);
- const [email,setEmail]=useState(""),[code,setCode]=useState(""),[sent,setSent]=useState(false);
- const [error,setError]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{
-  if(!url||!key)return;
-  const client=createClient(url,key);setDb(client);
-  const {data}=client.auth.onAuthStateChange((_event,value)=>setSession(value));
-  return ()=>data.subscription.unsubscribe();
- },[]);
- async function authenticate(e:FormEvent){
-  e.preventDefault();if(!db||busy)return;setBusy(true);setError("");
-  try{
-   const address=email.trim();
-   const result=sent?await db.auth.verifyOtp({email:address,token:code.trim(),type:"email"}):await db.auth.signInWithOtp({email:address});
-   if(result.error)throw result.error;setSent(true);setCode("");
-  }catch(e){setError(e instanceof Error?e.message:"Could not sign in.");}finally{setBusy(false);}
- }
- return <main className="correspondence"><header><Link href="/">BriefReady</Link><Link href="/app">Draft workspace</Link>{session&&<button onClick={async()=>{const result=await db?.auth.signOut();if(result?.error)setError(result.error.message);else{setSent(false);setCode("");}}}>Sign out</button>}</header>
- {session&&db?<Inbox key={session.user.id} db={db} session={session}/>:<section className="login-spread"><aside className="folio-cover"><ThreadFolio/><h2>Shared threads</h2><p>Keep each client request, reply, and decision together in one conversation.</p></aside><div className="letter login"><h1>{sent?"Check your inbox.":"Sign in to shared threads."}</h1><p>{sent?"Enter the code sent to "+email+".":"Use the email address your client or builder knows you by."}</p>
- <form onSubmit={authenticate}>{sent?<label>Email code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)}/></label>:<label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
- <button disabled={!db||busy}>{busy?"Please wait…":sent?"Verify code":"Send email code"}</button>{sent&&<button type="button" disabled={busy} onClick={()=>{setSent(false);setCode("");}}>Change email or request another code</button>}</form>
- {(!url||!key)&&<p role="status">Email sign-in is awaiting service configuration. The draft workspace is available above.</p>}</div></section>}
- {error&&<p role="alert">{error}</p>}</main>;
+const returnKey = "briefready-google-return";
+
+export default function Threads() {
+  const [db, setDb] = useState<SupabaseClient | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!url || !key) return;
+    const callback = new URL(location.href);
+    const failure = callback.searchParams.has("error") || new URLSearchParams(callback.hash.slice(1)).has("error");
+    if (callback.searchParams.has("code") || failure) {
+      try {
+        const pending = new URLSearchParams(sessionStorage.getItem(returnKey) ?? "");
+        sessionStorage.removeItem(returnKey);
+        for (const name of ["topic", "from"]) {
+          const value = pending.get(name);
+          if (value) callback.searchParams.set(name, value);
+        }
+      } catch { /* Continue without restoring the topic when storage is unavailable. */ }
+      if (failure) {
+        for (const name of ["error", "error_code", "error_description"]) callback.searchParams.delete(name);
+        callback.hash = "";
+        setError("Google sign-in didn’t complete. Try again with the account invited to the thread.");
+      }
+      history.replaceState(history.state, "", callback);
+    }
+
+    const client = createClient(url, key, { auth: { flowType: "pkce" } });
+    setDb(client);
+    let active = true;
+    const { data } = client.auth.onAuthStateChange((_event, value) => setSession(value));
+    void client.auth.getSession().then(() => {
+      if (!active) return;
+      // The SDK clears successful authorization codes. Clear failed codes as well.
+      const current = new URL(location.href);
+      if (current.searchParams.has("code")) {
+        current.searchParams.delete("code");
+        history.replaceState(history.state, "", current);
+        setError("This sign-in attempt has expired. Please continue with Google again.");
+      }
+      setReady(true);
+    });
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  async function signIn() {
+    if (!db || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const current = new URL(location.href);
+      const pending = new URLSearchParams();
+      for (const name of ["topic", "from"]) {
+        const value = current.searchParams.get(name);
+        if (value) pending.set(name, value);
+      }
+      if (pending.size) sessionStorage.setItem(returnKey, pending.toString());
+      else sessionStorage.removeItem(returnKey);
+      const result = await db.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: new URL("/threads", current.origin).href,
+          queryParams: { prompt: "select_account" },
+          skipBrowserRedirect: true,
+        },
+      });
+      if (result.error || !result.data.url) throw result.error ?? new Error("Missing redirect URL");
+      location.assign(result.data.url);
+    } catch {
+      setError("Couldn’t open Google sign-in. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="correspondence">
+      <header>
+        <Link href="/">BriefReady</Link>
+        <Link href="/app">Draft workspace</Link>
+        {session && <button type="button" onClick={async () => {
+          const result = await db?.auth.signOut({ scope: "local" });
+          if (result?.error) setError("Couldn’t sign out. Please try again.");
+        }}>Sign out</button>}
+      </header>
+      {session && db ? <Inbox key={session.user.id} db={db} session={session} /> : (
+        <section className="login-spread">
+          <aside className="folio-cover"><ThreadFolio /><h2>Shared threads</h2>
+            <p>Keep each client request, reply, and decision together in one conversation.</p>
+          </aside>
+          <div className="letter login">
+            <h1>Sign in to shared threads.</h1>
+            <p>Choose the Google account that matches the email on your invitation.</p>
+            <button className="google-sign-in" type="button" disabled={!ready || busy} onClick={() => void signIn()}>
+              {busy ? "Opening Google…" : "Continue with Google"}
+            </button>
+            {(!url || !key) && <p role="status">Shared thread sign-in is awaiting service configuration.</p>}
+          </div>
+        </section>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </main>
+  );
 }
 
 function Inbox({db,session}:{db:SupabaseClient;session:Session}){
@@ -69,7 +153,7 @@ function Inbox({db,session}:{db:SupabaseClient;session:Session}){
    try{
     const {data,error}=await db.from("topics").select("*").order("created_at",{ascending:false});
     if(error)throw error;if(!live)return;setTopics(data??[]);
-    if(id&&!data.some(topic=>topic.id===id)){setNotice("This topic is unavailable for this email address.");pick("");return;}
+    if(id&&!data.some(topic=>topic.id===id)){setNotice("This topic is unavailable for "+session.user.email+". Sign in with the Google account that was invited.");pick("");return;}
     if(id){
      const history:Entry[]=[];let cursor=0;
      for(;;){const batch=await db.from("topic_events").select("*").eq("topic_id",id).gt("id",cursor).order("id").limit(250);
@@ -80,7 +164,7 @@ function Inbox({db,session}:{db:SupabaseClient;session:Session}){
    if(live)timer=setTimeout(poll,4000);
   }
   let timer:ReturnType<typeof setTimeout>;void poll();return()=>{live=false;clearTimeout(timer);};
- },[db,id,revision]);
+ },[db,id,revision,session.user.email]);
  function select(value:string){
   if(value!==id && body.trim() && !window.confirm("Discard this unsent message and switch topics?"))return;
   const link=new URL(location.href);if(value)link.searchParams.set("topic",value);else link.searchParams.delete("topic");

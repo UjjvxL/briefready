@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = { title: "Privacy | BriefReady" };
+
+export default function PrivacyPage() {
+  return (
+    <main className="privacy-page">
+      <Link href="/">← BriefReady</Link>
+      <h1>Privacy</h1>
+      <section aria-labelledby="account">
+        <h2 id="account">Google sign-in</h2>
+        <p>BriefReady uses Google and Supabase Auth to sign you in. Your account includes the email address and basic profile information Google shares with Supabase. BriefReady uses your account identity and email to match you to private thread invitations. Sign-in requests basic account information and has no access to your Gmail, Drive, or calendar.</p>
+      </section>
+      <section aria-labelledby="threads">
+        <h2 id="threads">Shared threads and drafts</h2>
+        <p>Supabase stores topic titles, invited email addresses, participant roles, messages, and any handoff text you choose to send. Thread access is restricted to the participants. Closing a topic stops new messages and preserves the conversation.</p>
+        <p>The draft workspace stores your current draft in browser session storage. If the optional AI drafting tool is available and you choose to use it, your request text is sent to OpenAI for drafting. Dictation uses your browser’s speech recognition, which may process audio through its speech service. BriefReady adds the resulting text to your composer.</p>
+      </section>
+      <section aria-labelledby="contact">
+        <h2 id="contact">Questions and deletion requests</h2>
+        <p>Contact <a href="mailto:ujjvalxix19@gmail.com">ujjvalxix19@gmail.com</a> about access to your data or to request account or data deletion.</p>
+      </section>
+    </main>
+  );
+}
