@@ -64,7 +64,7 @@ Ask a few freelancers or builders to run the sample without coaching. Ask what b
 
 ### Shared threads with Google sign-in
 
-1. Apply `supabase/threads.sql` once in the project's SQL editor.
+1. Apply `supabase/threads.sql` once in the project's SQL editor, then run `supabase/thread-attachments.sql` to set up private attachments. For an existing deployment, run only the attachment migration before deploying the updated UI.
 2. Create a Google OAuth web client. Add the deployed app origin to Authorized JavaScript origins and the Supabase Google provider callback to Authorized redirect URIs.
 3. Enable Google in Supabase Auth and enter the client credentials there. Set the production Site URL and allow its exact `/threads` redirect URL. Add localhost origins and redirect URLs separately for development.
 4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the app and rebuild. Keep the Google client secret in Supabase.

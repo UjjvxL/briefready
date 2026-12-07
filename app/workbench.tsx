@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "./workbench.css";
 
 const paths = {
+  clip: "M8 13l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9m-3 12 7-7",
   studio: "M4 5h16v14H4zM9 5v14",
   threads: "M20 5H4v11h4v4l5-4h7zM8 9h8m-8 3h5",
   pen: "m5 16 10-10 3 3L8 19l-4 1zM13 8l3 3",

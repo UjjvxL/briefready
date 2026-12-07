@@ -6,7 +6,7 @@ type Recognition = {
  onresult: ((e:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void)|null;
  onerror: ((e:{error:string})=>void)|null; onend:(()=>void)|null;
 };
-export default function Dictate({append}:{append:(text:string)=>void}) {
+export default function Dictate({append,disabled=false}:{append:(text:string)=>void;disabled?:boolean}) {
  const instance=useRef<Recognition|null>(null);
  const [active,setActive]=useState(false),[note,setNote]=useState(""),[lang,setLang]=useState("en-IN");
  useEffect(()=>()=>{if(instance.current){instance.current.onresult=null;instance.current.onend=null;instance.current.onerror=null;instance.current.abort();}},[]);
@@ -21,5 +21,5 @@ export default function Dictate({append}:{append:(text:string)=>void}) {
   mic.onend=()=>setActive(false);setNote("");
   try{mic.start();setActive(true);}catch{setNote("Could not start microphone.");}
  }
- return <div className="dictate"><select value={lang} aria-label="Dictation language" onChange={e=>setLang(e.target.value)} disabled={active}><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button type="button" aria-pressed={active} onClick={start}>{active?"Stop listening":"Dictate"}</button><small role="status">{note}</small></div>;
+ return <div className="dictate"><select value={lang} aria-label="Dictation language" onChange={e=>setLang(e.target.value)} disabled={active||disabled}><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button type="button" disabled={disabled&&!active} aria-pressed={active} onClick={start}>{active?"Stop listening":"Dictate"}</button><small role="status">{note}</small></div>;
 }

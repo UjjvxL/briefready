@@ -10,10 +10,13 @@ import { useEffect, useRef, useState } from "react";
 import { restoreWorkspace } from "../../lib/session";
 import { exportBrief } from "../../lib/domain";
 import { Workbar, Glyph } from "../workbench";
+import { fileMaterial, maxAttachments, postMaterials, type PendingMaterial, type PostedMaterial } from "../../lib/thread-attachments";
+import { AttachmentPicker, PostedAttachments } from "./attachments";
 import ThreadPreview from "./thread-preview";
 import ThreadFolio from "../thread-folio";
 import Dictate from "./dictate";
 import "./threads.css";
+import "./attachments.css";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -26,6 +29,7 @@ type Topic = {
   closed_at: string | null;
 };
 type Entry = {
+  attachments?: PostedMaterial[];
   id: number;
   kind: string;
   body: string;
@@ -204,6 +208,9 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
   const userNavigated = useRef(false);
   const timeline = useRef<HTMLOListElement>(null);
   const followLatest = useRef(true);
+  const sending = useRef(false);
+  const [materials, setMaterials] = useState<PendingMaterial[]>([]);
+  const [attachmentIssue, setAttachmentIssue] = useState("");
   const [topics, setTopics] = useState<Topic[]>([]),
     [id, pick] = useState(""),
     [entries, setEntries] = useState<Entry[]>([]);
@@ -319,13 +326,31 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
     const list = timeline.current;
     if (list && followLatest.current) list.scrollTop = list.scrollHeight;
   }, [entries.length, id]);
+  const canSend = Boolean((body.trim() || materials.length) && body.length <= 16000);
+
+  function addFiles(files: FileList) {
+    if (sending.current) return;
+    const next = [...materials];
+    const issues: string[] = [];
+    for (const file of Array.from(files)) {
+      if (next.length >= maxAttachments) {
+        issues.push("Each message can include up to five files and links.");
+        break;
+      }
+      try { next.push(fileMaterial(file)); }
+      catch (error) { if (error instanceof Error) issues.push(error.message); }
+    }
+    setMaterials(next);
+    setAttachmentIssue(issues.join(" "));
+  }
+
   function select(
     value: string,
     nextMode: "list" | "read" | "new" = value ? "read" : "new",
   ) {
     if (
       (value !== id || nextMode !== mode) &&
-      body.trim() &&
+      (body.trim() || materials.length) &&
       !window.confirm("Discard this unsent message and switch topics?")
     )
       return;
@@ -342,11 +367,14 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
     pick(value);
     setEntries([]);
     setBody("");
+    setMaterials([]);
+    setAttachmentIssue("");
     setKind("Reply");
     setError("");
   }
   async function act(action: "Create" | "Send" | "Close") {
-    if (busy) return;
+    if (sending.current || (action === "Send" && !canSend)) return;
+    sending.current = true;
     setBusy(true);
     setError("");
     try {
@@ -372,22 +400,29 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
         setTitle("");
         setPeer("");
       } else {
-        const result = await db.rpc("record_topic_event", {
-          topic: id,
-          action: action === "Close" ? "Close" : kind,
-          message: body,
-        });
-        if (result.error) throw result.error;
+        if (action === "Send" && materials.length) {
+          await postMaterials(db, id, session.user.id, kind, body, materials);
+        } else {
+          const result = await db.rpc("record_topic_event", {
+            topic: id,
+            action: action === "Close" ? "Close" : kind,
+            message: body,
+          });
+          if (result.error) throw result.error;
+        }
         if (action === "Send") {
           followLatest.current = true;
           setBody("");
           setKind("Reply");
+          setMaterials([]);
+          setAttachmentIssue("");
         }
       }
       refresh((n) => n + 1);
     } catch (e) {
       setError((e as { message?: string }).message ?? "Please try again.");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -653,7 +688,8 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                             )}
                           </time>
                         </div>
-                        <p>{message.body}</p>
+                        {message.body && <p>{message.body}</p>}
+                        {!!message.attachments?.length && <PostedAttachments db={db} items={message.attachments} />}
                       </div>
                     </li>
                   );
@@ -671,6 +707,15 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
               {!current.closed_at && (
                 <form
                   className="thread-composer"
+                  noValidate
+                  onDragOver={event => {
+                    if (Array.from(event.dataTransfer.types).includes("Files")) event.preventDefault();
+                  }}
+                  onDrop={event => {
+                    if (!event.dataTransfer.files.length) return;
+                    event.preventDefault();
+                    addFiles(event.dataTransfer.files);
+                  }}
                   onSubmit={(e) => {
                     e.preventDefault();
                     void act("Send");
@@ -684,6 +729,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                     {["Request", "Reply", "Update"].map((item) => (
                       <button
                         type="button"
+                        disabled={busy}
                         key={item}
                         aria-pressed={kind === item}
                         onClick={() => setKind(item)}
@@ -696,7 +742,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                     <button
                       className="insert-handoff"
                       type="button"
-                      disabled={!!body.trim()}
+                      disabled={busy || !!body.trim()}
                       onClick={() => {
                         setBody(handoff);
                         setKind("Update");
@@ -711,8 +757,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                         (event.ctrlKey || event.metaKey) &&
                         event.key === "Enter" &&
                         !event.nativeEvent.isComposing &&
-                        body.trim() &&
-                        body.length <= 16000 &&
+                        canSend &&
                         !busy
                       ) {
                         event.preventDefault();
@@ -728,7 +773,10 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                           : "What do you need?"
                     }
                     maxLength={16000}
-                    required
+                    disabled={busy}
+                    onPaste={event => {
+                      if (event.clipboardData.files.length) addFiles(event.clipboardData.files);
+                    }}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                   />
@@ -737,18 +785,23 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                       Shorten this message to 16,000 characters before sending.
                     </small>
                   )}
+                  <AttachmentPicker key={id} items={materials} busy={busy} onFiles={addFiles}
+                    onChange={items => { setMaterials(items); setAttachmentIssue(""); }} />
+                  {attachmentIssue && <p className="material-error" role="alert">{attachmentIssue}</p>}
+                  {error && <p className="material-error" role="alert">{error}</p>}
                   <div className="composer-footer">
                     <Dictate
                       key={id}
+                      disabled={busy}
                       append={(s) =>
-                        setBody((v) => (v + " " + s).trim().slice(0, 16000))
+                        !sending.current && setBody((v) => (v + " " + s).trim().slice(0, 16000))
                       }
                     />
                     <button
                       className="primary button-icon"
-                      disabled={busy || !body.trim() || body.length > 16000}
+                      disabled={busy || !canSend}
                     >
-                      Send message
+                      {busy ? "Sending…" : "Send message"}
                       <Glyph name="send" size={15} />
                     </button>
                   </div>
@@ -787,7 +840,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
       <div className="inbox-status" role="status">
         {notice}
       </div>
-      {error && (
+      {error && (!current || current.closed_at || mode !== "read") && (
         <p className="thread-alert" role="alert">
           {error}
         </p>

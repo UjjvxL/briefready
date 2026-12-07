@@ -1,0 +1,109 @@
+.thread-materials {
+  display: grid;
+  gap: .6rem;
+  padding-block: .45rem .7rem;
+  border-bottom: 1px solid var(--rule);
+}
+.material-actions,
+.pending-materials li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.material-actions small {
+  color: var(--muted);
+  font-size: .73rem;
+}
+.material-actions button,
+.pending-materials li button {
+  min-height: 40px;
+  padding: .35rem .6rem;
+  font-size: .78rem;
+}
+.pending-materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  list-style: none;
+  padding: 0;
+}
+.pending-materials li {
+  max-width: 100%;
+  margin: 0;
+  padding-inline: .55rem .16rem;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: .78rem;
+}
+.pending-materials li span {
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+}
+.pending-materials li button {
+  border-color: transparent;
+  font-size: 1rem;
+  min-width: 36px;
+}
+.material-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .5rem;
+  padding: .7rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.material-link small {
+  grid-column: 1 / -1;
+}
+.material-link small,
+.material-error {
+  color: #8b321e;
+}
+.material-error {
+  font-size: .84rem;
+  margin-block: .5rem;
+}
+.posted-materials {
+  display: grid;
+  justify-items: start;
+  gap: .4rem;
+  margin-top: .65rem;
+}
+.posted-materials > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.posted-materials :is(a,button) {
+  max-width: 100%;
+  min-height: 44px;
+  padding: .5rem .65rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #f8efe6;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  font-size: .82rem;
+  transition: background-color .16s;
+}
+.posted-materials a:hover {
+  background: #f2e1d0;
+}
+.posted-materials svg {
+  flex: none;
+}
+.posted-materials span {
+  overflow-wrap: anywhere;
+}
+.posted-materials small {
+  color: var(--muted);
+  flex: none;
+}
+@media (max-width: 475px) {
+  .material-actions > small { flex-basis: 100%; }
+}
