@@ -211,6 +211,9 @@
 }
 .help-jumps { display: flex; flex-wrap: wrap; gap: .22rem .6rem; margin-top: .32rem; }
 .help-jumps a { color: var(--help-accent); font-size: .8rem; font-weight: 740; text-underline-offset: 3px; padding-block: .35rem; }
+.help-reply-actions { display: flex; flex-wrap: wrap; gap: .15rem .35rem; margin: .45rem 0 0; }
+.help-reply-actions button { min-height: 32px; padding: .15rem .45rem; font-size: .75rem; color: var(--help-accent); border-color: var(--help-rule); border-radius: 6px; background: #fcf3e9; }
+.help-search-note { display: block; color: var(--help-muted); font-size: .72rem; margin-top: .4rem; }
 .help-chat-foot { padding: .72rem .85rem; border-top: 1px solid var(--help-rule); background: #f9ede1; }
 .help-compose {
   display: flex;

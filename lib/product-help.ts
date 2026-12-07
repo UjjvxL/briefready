@@ -14,6 +14,10 @@ export type HelpLink = keyof typeof helpLinks;
 type Article = { id: string; title: string; cues: string[]; answer: string; links: HelpLink[] };
 
 export const helpArticles: Article[] = [
+  { id: "definition", title: "What is a project brief?", cues: ["definition of brief", "definition of breif", "what is brief", "what is breif", "define brief", "brief meaning", "what is project brief", "define project brief"],
+    answer: "A project brief is a short document that explains what a project should achieve, who it is for, what will be delivered, and any important dates or constraints. For example, a website brief might name the pages, the launch date, and who must supply the photos.", links: [] },
+  { id: "benefit", title: "Why use BriefReady?", cues: ["why should i use this", "why use briefready", "why use this", "what's the point", "what does briefready do", "what makes briefready"],
+    answer: "BriefReady helps a client and builder agree on what will be built before work starts. Paste the original request, see which points are clear or still open, and test a dependency against the launch date. If the client asks for something new later, Shared Threads records exactly what changed and who approved it.", links: ["studio", "threads"] },
   { id: "start", title: "How do I start a brief?", cues: ["start a brief", "new brief", "build draft", "paste request", "draft studio", "getting started", "what is briefready", "write a brief", "client request"],
     answer: "Open Draft Studio and paste the client’s original message into Client request. Choose Build draft, review the requirements and questions, and then use Handoff to copy or discuss the brief. You can try the booking example in a separate tab.", links: ["studio", "example"] },
   { id: "evidence", title: "How do I review a requirement?", cues: ["requirement", "confirmed", "unclear", "missing details", "source quote", "original message", "evidence", "edit brief", "review requirement", "questions to ask"],
@@ -65,5 +69,7 @@ export function matchHelp(question: string, previous?: string) {
   if (query === "how" || /^(where|what about|who|can i|can they) (is it|do that|see it|find it|it)$/.test(query)) {
     return helpArticles.find(article => article.id === previous);
   }
+  if (/^(what (is|are|does)|define|definition of|who (is|was))\b/.test(query)
+    && !words.has("briefready") && ranked[0].score < 5) return;
   return ranked[0].score > 0 ? ranked[0].article : undefined;
 }

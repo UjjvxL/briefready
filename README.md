@@ -76,4 +76,4 @@ Open /threads with two distinct verified accounts in separate browser profiles. 
 
 The [Chrome extension](extension/README.md) imports selected text into a review tab. It can be loaded unpacked and requires permission only on the deployed BriefReady origin.
 
-The floating help guide answers common product questions and links to the relevant screens. For questions outside its FAQ, it can use the browser’s Prompt API if the on-device model is already available. Help stays in the browser and requires no API key.
+The floating assistant answers product questions, runs calculations locally, and can answer general questions or draft replies through the browser’s Prompt API when the on-device model is available. Without the model, users can explicitly look up a fact on Wikipedia. The assistant requires no API key.
