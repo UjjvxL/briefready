@@ -17,6 +17,7 @@ export default function PrivacyPage() {
         <p>Supabase stores topic titles, invited email addresses, participant roles, messages, and any handoff text you choose to send. Thread access is restricted to the participants. Closing a topic stops new messages and preserves the conversation.</p>
         <p>Files shared in threads are stored in a private Supabase bucket. Thread participants can download them, including after a topic closes. Shared links open on the external site, which manages its own access.</p>
         <p>Scope reviews and next steps are stored with the thread, including the proposed and approved wording, review outcomes, and who took each action. Browser captures are held in the review tab until you use or discard them, with a 30-minute limit on loading an unused capture.</p>
+        <p>The help chat uses a built-in product guide and can use a browser’s on-device AI when it is already available. It does not read your drafts or shared threads. Help messages are held in memory and are not sent to BriefReady’s servers.</p>
         <p>The draft workspace stores your current draft in browser session storage. If the optional AI drafting tool is available and you choose to use it, your request text is sent to OpenAI for drafting. Dictation uses your browser’s speech recognition, which may process audio through its speech service. BriefReady adds the resulting text to your composer.</p>
       </section>
       <section aria-labelledby="contact">

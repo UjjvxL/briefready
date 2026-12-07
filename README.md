@@ -75,3 +75,5 @@ Open /threads with two distinct verified accounts in separate browser profiles. 
 **Scope & next step** holds the agreed brief, pending revision, and next action. The other participant must review a proposal before it becomes the agreed brief. Use **Your turn** to filter the inbox by assigned actions. Ordinary replies leave assignments in place.
 
 The [Chrome extension](extension/README.md) imports selected text into a review tab. It can be loaded unpacked and requires permission only on the deployed BriefReady origin.
+
+The floating help guide answers common product questions and links to the relevant screens. For questions outside its FAQ, it can use the browser’s Prompt API if the on-device model is already available. Help stays in the browser and requires no API key.
