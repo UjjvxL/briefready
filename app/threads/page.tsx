@@ -12,11 +12,14 @@ import { exportBrief } from "../../lib/domain";
 import { Workbar, Glyph } from "../workbench";
 import { fileMaterial, maxAttachments, postMaterials, type PendingMaterial, type PostedMaterial } from "../../lib/thread-attachments";
 import { AttachmentPicker, PostedAttachments } from "./attachments";
+import Coordination, { type ScopeRevision, type ThreadRole } from "./coordination";
+import { readCapture, removeCapture } from "../../lib/capture";
 import ThreadPreview from "./thread-preview";
 import ThreadFolio from "../thread-folio";
 import Dictate from "./dictate";
 import "./threads.css";
 import "./attachments.css";
+import "./coordination.css";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -24,9 +27,11 @@ type Topic = {
   id: string;
   title: string;
   owner_id: string;
-  owner_role: string;
+  owner_role: ThreadRole;
   peer_email: string;
   closed_at: string | null;
+  waiting_role?: ThreadRole | null;
+  waiting_reason?: string | null;
 };
 type Entry = {
   attachments?: PostedMaterial[];
@@ -200,7 +205,13 @@ export default function Threads() {
 }
 function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
   const [mode, setMode] = useState<"list" | "read" | "new">("list");
-  const [scope, setScope] = useState<"All" | "Open" | "Closed">("All");
+  const [scope, setScope] = useState<"All" | "Open" | "Closed" | "Your turn">("All");
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const [scopeSource, setScopeSource] = useState<Entry | null>(null);
+  const [scopeHistory, setScopeHistory] = useState<ScopeRevision[]>([]);
+  const [scopeReady, setScopeReady] = useState(false);
+  const [scopeError, setScopeError] = useState("");
+  const [capture, setCapture] = useState("");
   const [loaded, setLoaded] = useState(false),
     [historyReady, setHistoryReady] = useState(false);
   const readingHeading = useRef<HTMLHeadingElement>(null);
@@ -227,6 +238,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
     [handoff, setHandoff] = useState("");
   useEffect(() => {
     const query = new URLSearchParams(location.search);
+    if (query.get("from") === "capture") setCapture(readCapture());
     const topic = query.get("topic");
     if (topic && /^[0-9a-f-]{36}$/i.test(topic)) {
       pick(topic);
@@ -253,10 +265,15 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
       setNotice("Copy the topic address from your browser.");
     }
   }
+  function yourTurn(topic: Topic) {
+    const role = topic.owner_id === session.user.id ? topic.owner_role : topic.owner_role === "Client" ? "Builder" : "Client";
+    return !topic.closed_at && topic.waiting_role === role;
+  }
+
   const visibleTopics = topics.filter(
     (topic) =>
       topic.title.toLowerCase().includes(search.trim().toLowerCase()) &&
-      (scope === "All" || (scope === "Closed") === Boolean(topic.closed_at)),
+      (scope === "All" || (scope === "Your turn" ? yourTurn(topic) : (scope === "Closed") === Boolean(topic.closed_at))),
   );
   const current = topics.find((t) => t.id === id);
   useEffect(() => {
@@ -317,6 +334,34 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
     };
   }, [db, id, revision, session.user.email]);
   useEffect(() => {
+    if (!id || !scopeOpen) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function getScope() {
+      const { data, error } = await db.from("scope_revisions").select("*").eq("topic_id", id).order("id", { ascending: false });
+      if (!live) return;
+      if (error) setScopeError("Couldn’t load scope history. Trying again…");
+      else {
+        setScopeHistory(data ?? []);
+        setScopeReady(true);
+        setScopeError("");
+      }
+      timer = setTimeout(getScope, 4000);
+    }
+    void getScope();
+    return () => { live = false; clearTimeout(timer); };
+  }, [db, id, revision, scopeOpen]);
+
+  function showMessage(entry: number) {
+    setScopeOpen(false);
+    requestAnimationFrame(() => {
+      const message = document.getElementById("thread-message-" + entry);
+      if (!message) return setNotice("This source message is still loading.");
+      message.scrollIntoView({ block: "nearest" });
+      message.focus({ preventScroll: true });
+    });
+  }
+  useEffect(() => {
     if (!userNavigated.current) return;
     const heading =
       mode === "list" ? queueHeading.current : readingHeading.current;
@@ -359,6 +404,11 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
     userNavigated.current = true;
     setMode(nextMode);
     setHistoryReady(false);
+    setScopeOpen(false);
+    setScopeSource(null);
+    setScopeHistory([]);
+    setScopeReady(false);
+    setScopeError("");
     const link = new URL(location.href);
     if (value) link.searchParams.set("topic", value);
     else link.searchParams.delete("topic");
@@ -452,6 +502,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
           New topic
         </button>
       </header>
+      {capture && mode !== "read" && <p className="attached-banner"><Glyph name="quote" /> Captured text is ready. Choose an open topic or start one.</p>}
       {handoff && mode !== "read" && (
         <p className="attached-banner">
           <Glyph name="file" /> Your handoff is ready. Choose a topic or create
@@ -477,7 +528,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
             />
           </label>
           <div className="queue-filter" role="group" aria-label="Filter topics">
-            {(["All", "Open", "Closed"] as const).map((item) => (
+            {(["All", "Your turn", "Open", "Closed"] as const).map((item) => (
               <button
                 type="button"
                 key={item}
@@ -506,6 +557,7 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                       ? topic.peer_email
                       : "Shared with you"}
                   </small>
+                  {!topic.closed_at && topic.waiting_role && <small className="topic-next">{yourTurn(topic) ? "Your turn" : "Waiting on " + topic.waiting_role.toLowerCase()} · {topic.waiting_reason}</small>}
                 </span>
               </button>
             ))}
@@ -641,6 +693,17 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                   )}
                 </div>
               </header>
+              <div className="reader-scope-bar">
+                <button type="button" aria-expanded={scopeOpen} onClick={() => {setScopeSource(null); setScopeOpen(!scopeOpen);}}>Scope &amp; next step</button>
+                {!current.closed_at && current.waiting_role && <span className="topic-next">{yourTurn(current) ? "Your turn" : "Waiting on " + current.waiting_role.toLowerCase()} · {current.waiting_reason}</span>}
+              </div>
+              {scopeOpen && <>
+                {scopeError && <p role="status" className="material-error">{scopeError}</p>}
+                <Coordination key={id + ":" + (scopeSource?.id ?? "")} db={db} topic={id} user={session.user.id} owner={current.owner_id} ownerRole={current.owner_role} closed={Boolean(current.closed_at)}
+                  waiting={current.waiting_role ?? null} reason={current.waiting_reason ?? null}
+                  versions={scopeHistory} loading={!scopeReady} handoff={handoff} source={scopeSource}
+                  refresh={() => refresh(n => n+1)} viewMessage={showMessage} />
+              </>}
               <ol
                 className="event-timeline"
                 ref={timeline}
@@ -662,6 +725,8 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                   return (
                     <li
                       key={message.id}
+                      id={"thread-message-" + message.id}
+                      tabIndex={-1}
                       data-mine={message.author_id === session.user.id}
                     >
                       <span className="author-mark" aria-hidden="true">
@@ -690,6 +755,10 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                         </div>
                         {message.body && <p>{message.body}</p>}
                         {!!message.attachments?.length && <PostedAttachments db={db} items={message.attachments} />}
+                        {!current.closed_at && <button className="scope-from-message" type="button" onClick={() => {
+                          setScopeSource(message); setScopeOpen(true);
+                          requestAnimationFrame(() => document.querySelector<HTMLElement>(".coordination")?.scrollIntoView({ block: "nearest" }));
+                        }}>Use in scope review</button>}
                       </div>
                     </li>
                   );
@@ -751,6 +820,13 @@ function Inbox({ db, session }: { db: SupabaseClient; session: Session }) {
                       Insert handoff for review
                     </button>
                   )}
+                  {capture && <div className="capture-insert">
+                    <button type="button" disabled={busy || (body ? body.length + capture.length + 2 : capture.length) > 16000} onClick={() => {
+                      setBody(body ? body + "\n\n" + capture : capture); setCapture(""); removeCapture();
+                      setNotice("Selection inserted. Review it before sending.");
+                    }}>Insert captured text</button>
+                    <button type="button" disabled={busy} onClick={() => {setCapture(""); removeCapture();}}>Discard capture</button>
+                  </div>}
                   <textarea
                     onKeyDown={(event) => {
                       if (

@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Send to BriefReady",
+  "version": "1.0.0",
+  "description": "Review selected text and use it in a BriefReady draft or shared thread.",
+  "permissions": ["contextMenus", "scripting"],
+  "host_permissions": ["https://briefready-eta.vercel.app/*"],
+  "background": { "service_worker": "capture.js" }
+}

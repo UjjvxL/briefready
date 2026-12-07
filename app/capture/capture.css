@@ -1,0 +1,5 @@
+.capture-main { width:min(100% - 2rem, 52rem); margin:auto; padding:clamp(2rem,6vw,5rem) 0; }
+.capture-main header { display:grid; gap:.75rem; margin-bottom:1.6rem; }
+.capture-main header>p { color:var(--muted); }
+.capture-main section { display:grid; gap:1rem; padding:clamp(1rem,3vw,2rem); background:var(--paper); border:1px solid var(--rule); border-radius:16px; }
+.capture-main section textarea { font-size:1rem; }

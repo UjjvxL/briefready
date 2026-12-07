@@ -16,6 +16,7 @@ import type { Booking, BookingPath, Draft, QuestionPriority, Reply, Requirement,
 import { draftLocally } from "../lib/local-draft";
 import { sampleDraft, sampleReply, sampleRequest } from "../lib/sample";
 import { restoreWorkspace } from "../lib/session";
+import { readCapture, removeCapture } from "../lib/capture";
 import BookingRehearsal, { deadlineTitle } from "./booking-rehearsal";
 import { DecisionRehearsal, DecisionReplyReview } from "./decision-rehearsal";
 
@@ -222,6 +223,7 @@ export default function Workspace() {
   const stage = Math.max(0, studioSteps.findIndex(({ path }) => path === pathname));
   const step = studioSteps[stage];
   const [source, setSource] = useState("");
+  const [capture, setCapture] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [restored, setRestored] = useState(false);
   const [preview, setPreview] = useState<BookingPath>("external");
@@ -242,6 +244,7 @@ export default function Workspace() {
     initialized.current = true;
     try {
       const url = new URL(window.location.href);
+      if (url.searchParams.get("from") === "capture") setCapture(readCapture());
       if (url.searchParams.get("example") === "booking") {
         setSource(sampleDraft.source);
         setDraft(sampleDraft);
@@ -387,6 +390,15 @@ export default function Workspace() {
         <div ref={activePanel} role="region" className="active-panel" tabIndex={-1} aria-label={step.label}>
         {stage === 0 && <section className="intake-surface">
           <div className="intake-editor">
+              {capture && <div className="notice" role="region" aria-label="Captured text">
+                <p>Your browser selection is ready to add to the request.</p>
+                <div className="row wrap">
+                  <button type="button" disabled={working || (source ? source.length + capture.length + 2 : capture.length) > 12000} onClick={()=>{
+                    setSource(source ? source + "\n\n" + capture : capture); setCapture(""); removeCapture();
+                  }}>Insert captured text</button>
+                  <button type="button" onClick={()=>{setCapture(""); removeCapture();}}>Discard capture</button>
+                </div>
+              </div>}
               <div className="editor-label"><Glyph name="quote"/><strong>Client request</strong></div>
               <label><textarea aria-label="Client request" rows={7} maxLength={12000} value={source} disabled={working}
                 placeholder="We need the new booking page live by December 11…"

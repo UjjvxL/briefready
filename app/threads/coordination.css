@@ -1,0 +1,30 @@
+.reader-scope-bar, .scope-next, .scope-heading, .capture-insert { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; }
+.reader-scope-bar { padding:.65rem 0; border-bottom:1px solid var(--rule); }
+.reader-scope-bar button { padding:.34rem .65rem; font-size:.8rem; }
+.topic-next { color:var(--copper-dark); font-size:.79rem; overflow-wrap:anywhere; }
+.topic-shelf nav .topic-next { color:var(--copper-dark); font-weight:720; }
+.coordination { display:grid; gap:1rem; padding:clamp(.8rem,2vw,1.4rem); margin:.7rem 0; border:1px solid var(--rule); border-radius:12px; background:#fcf4eb; }
+.scope-next, .scope-heading { justify-content:space-between; }
+.scope-next p { color:var(--muted); margin-top:.2rem; }
+.scope-heading { border-top:1px solid var(--rule); padding-top:.75rem; }
+.scope-form { display:grid; gap:.8rem; }
+.scope-form blockquote { color:var(--muted); max-height:7rem; overflow:auto; font-size:.86rem; }
+.scope-form .primary { justify-self:start; }
+.scope-review, .scope-current, .scope-review-actions, .scope-details, .scope-comparison { display:grid; gap:.65rem; min-width:0; }
+.scope-review > button { justify-self:start; }
+.scope-comparison { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.scope-comparison>section, .scope-current { border:1px solid var(--rule); border-radius:8px; padding:.75rem; background:var(--paper); }
+.scope-comparison>section:last-child { border-inline-start:3px solid var(--copper); }
+.scope-text { margin-top:.45rem; white-space:pre-wrap; overflow-wrap:anywhere; max-height:14rem; overflow:auto; }
+.scope-details dl { display:grid; gap:.35rem; border-top:1px solid var(--rule); padding-top:.35rem; }
+.scope-details dl div { display:flex; gap:.2rem .5rem; flex-wrap:wrap; justify-content:space-between; }
+.scope-details :is(dt, dd, .scope-impact) { font-size:.81rem; }
+.scope-details dt { color:var(--muted); }
+.scope-impact { color:var(--copper-dark); font-weight:700; }
+.scope-history details { padding:.55rem .65rem; background:var(--paper); border:1px solid var(--rule); border-radius:7px; }
+.scope-history details>p { font-size:.85rem; }
+.scope-message { font-size:.85rem; color:var(--copper-dark); }
+.scope-message:empty { display:none; }
+.correspondence .scope-from-message { border-color:transparent; background:transparent; color:var(--copper-dark); font-size:.76rem; min-height:38px; padding:.28rem 0; margin-top:.3rem; }
+.capture-insert { margin-top:.5rem; }
+@media(max-width:660px){.scope-comparison {grid-template-columns:minmax(0,1fr);}}

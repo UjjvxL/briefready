@@ -64,10 +64,14 @@ Ask a few freelancers or builders to run the sample without coaching. Ask what b
 
 ### Shared threads with Google sign-in
 
-1. Apply `supabase/threads.sql` once in the project's SQL editor, then run `supabase/thread-attachments.sql` to set up private attachments. For an existing deployment, run only the attachment migration before deploying the updated UI.
+1. Apply `supabase/threads.sql` once in the project's SQL editor, then `supabase/thread-attachments.sql` and `supabase/topic-coordination.sql`. Apply any missing migrations before deploying the updated UI.
 2. Create a Google OAuth web client. Add the deployed app origin to Authorized JavaScript origins and the Supabase Google provider callback to Authorized redirect URIs.
 3. Enable Google in Supabase Auth and enter the client credentials there. Set the production Site URL and allow its exact `/threads` redirect URL. Add localhost origins and redirect URLs separately for development.
 4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the app and rebuild. Keep the Google client secret in Supabase.
 
 
 Open /threads with two distinct verified accounts in separate browser profiles. Create a topic using the second account's email. Both accounts can send requests, replies and work updates. The inbox refreshes every four seconds. Closing preserves the history and prevents further posts. Participation is attached to the invited mailbox. Participants share the sign-in link themselves. Dictation uses browser speech recognition where supported and inserts editable text before sending.
+
+**Scope & next step** holds the agreed brief, pending revision, and next action. The other participant must review a proposal before it becomes the agreed brief. Use **Your turn** to filter the inbox by assigned actions. Ordinary replies leave assignments in place.
+
+The [Chrome extension](extension/README.md) imports selected text into a review tab. It can be loaded unpacked and requires permission only on the deployed BriefReady origin.
