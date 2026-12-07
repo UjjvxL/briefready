@@ -24,7 +24,7 @@ export const helpArticles: Article[] = [
     answer: "Open Handoff. Choose Copy brief to share it as text, or switch to Plain text to copy it manually. To discuss it in BriefReady, choose Discuss in a thread, pick a topic, and select Insert handoff for review. You decide when to send it.", links: ["handoff", "threads"] },
   { id: "start-thread", title: "How do I start or invite someone to a thread?", cues: ["start a thread", "create a thread", "new topic", "start a topic", "invite client", "invite someone", "invite builder", "invite", "add participant", "share topic", "copy topic link", "shared threads", "thread"],
     answer: "Open Shared Threads, sign in with Google, and choose New topic. Enter a title, the other participant’s Google email, and your role. Create the topic, select Copy topic link, and send that link to the other person. They’ll need to sign in with the invited address.", links: ["threads"] },
-  { id: "signin", title: "Why can’t I open an invited topic?", cues: ["sign in", "signin", "login", "log in", "wrong account", "google account", "invited email", "access denied", "unavailable", "cannot open", "can't open", "cant open", "otp", "topic link"],
+  { id: "signin", title: "Why can’t I open an invited topic?", cues: ["sign in", "signin", "login", "log in", "wrong account", "google account", "invited email", "access denied", "unavailable", "cannot open", "can't open", "cant open", "can't i open", "cant i open", "unable to open", "link doesn't work", "otp", "topic link"],
     answer: "Use Continue with Google and select the exact address on the invitation. If you’re already signed in with another account, sign out, reopen the topic link, and choose the invited account. BriefReady uses Google sign-in for threads.", links: ["threads"] },
   { id: "attachments", title: "How do I attach a file or link?", cues: ["attachment", "attach", "upload", "add files", "add link", "file", "files", "photo", "pdf", "ppt", "pptx", "powerpoint", "mp4", "video", "screenshot", "drag and drop", "drive", "loom", "figma", "mb", "limit", "size"],
     answer: "Open an active thread and choose Add files or Add link below the message box. You can also drop files onto the composer or paste a screenshot. A message can include up to five files and links total, with a 6 MB limit per file. For a larger asset, share a Drive, Figma, or Loom link and check its sharing permissions.", links: ["threads"] },
@@ -45,7 +45,7 @@ export const helpArticles: Article[] = [
 export const starters = ["start", "rehearsal", "attachments", "scope"].map(id => helpArticles.find(article => article.id === id)!);
 
 function normalize(value: string) {
-  return value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}']+/gu, " ").trim();
+  return value.toLowerCase().normalize("NFKC").replace(/[’‘]/g, "'").replace(/[^\p{L}\p{M}\p{N}']+/gu, " ").trim();
 }
 
 export function matchHelp(question: string, previous?: string) {
