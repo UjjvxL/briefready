@@ -1,6 +1,6 @@
 # BriefReady product direction
 
-BriefReady is Ujjval Dubey’s project for Team Single Thread. Its entry point is a message a freelancer already has. Its signature workflow is **Launch Rehearsal**. A freelancer can turn one unresolved choice into two plausible builds, show what each needs, and copy the comparison back into the client conversation. The reviewed reply updates the handoff while the acceptance check remains pending.
+BriefReady is an independent project by Ujjval Dubey. Its entry point is a message a freelancer already has. Its signature workflow is **Launch Rehearsal**. A freelancer can turn one unresolved choice into two plausible builds, show what each needs, and copy the comparison back into the client conversation. The reviewed reply updates the handoff while the acceptance check remains pending.
 
 ## Competitor review
 
@@ -12,7 +12,7 @@ BriefReady is Ujjval Dubey’s project for Team Single Thread. Its entry point i
 
 This comparison uses the products’ published workflows. It identifies a product position to test with freelancers. It makes no claim that BriefReady is the first product to compare implementation choices.
 
-## Round 2 deliverables
+## Core workflow
 
 - A browser-local route from a pasted request to editable items, original quotes, prioritized questions, a deliverables checklist, and a copyable brief. Suggestions require explicit review before they count as confirmed deliverables.
 - An optional server-side OpenAI draft using Structured Outputs with Zod validation and literal quote checks.
@@ -20,10 +20,12 @@ This comparison uses the products’ published workflows. It identifies a produc
 - A reply preview and approval step that records the choice and leaves the selected handoff check pending.
 - A responsive Next.js and TypeScript app with tab-scoped session storage and a synthetic walkthrough.
 
-The Round 1 proposal emphasized AI extraction and a single booking scenario. The Round 2 product adds a browser-local draft so someone can test their own request without credentials. It also adds an editable two-option comparison so the same workflow works for an unrelated decision. The visual booking example remains the quickest way to see the workflow.
+Shared Threads carries that handoff into a private conversation with files, scope revisions, and next steps. The Chrome extension and floating assistant support capture and quick help within the workflow.
 
-## Three Round 3 improvements
+## Product roadmap
 
-1. **Voice notes and English/Hindi review.** Transcribe one short clip, let the user correct the transcript, and test whether dates, exclusions, and uncertainty survive translation.
-2. **Decision history and change impact.** Retain approved replies and show which linked deliverables, dependencies, and checks a new answer puts back into review.
-3. **More rehearsable scenarios.** Add an interactive contact-routing or storefront scenario with tested outcome and dependency templates. Use feedback from freelancers and builders to decide which one helps most.
+1. **Share scope decisions from the apps clients use.** Share a specific revision through WhatsApp or Instagram and attach a GitHub issue or pull request as context.
+2. **Turn approved scope into a GitHub issue.** Give the builder a reviewable issue draft tied to the approved revision and its acceptance check.
+3. **Verify a working preview with the client.** Record the result of an acceptance check and flag it for retesting if the agreed scope changes.
+
+Pilot feedback from freelancers, builders, and clients will guide refinements across these workflows.
