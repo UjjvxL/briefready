@@ -1,4 +1,19 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+
+// Hero scroll progress, shared by the strand field (which measures it) and the 3D case.
+type HeroListener = (t: number) => void;
+const heroListeners = new Set<HeroListener>();
+let heroProgress = 1;
+function publishHero(t: number) {
+  heroProgress = t;
+  heroListeners.forEach((listener) => listener(t));
+}
+function subscribeHero(listener: HeroListener) {
+  heroListeners.add(listener);
+  listener(heroProgress);
+  return () => { heroListeners.delete(listener); };
+}
+
 
 function ease(value: number) {
   const t = Math.max(0, Math.min(1, value));
@@ -36,6 +51,7 @@ export function ScrollField({ moving }: { moving: boolean }) {
       const end = stops[1];
       const start = Math.max(0, hero.offsetTop - 60);
       const heroT = moving ? Math.min(1, Math.max(0, (y-start) / Math.max(1,end-start))) : 1;
+      publishHero(heroT);
       hero.style.setProperty("--feed", String(ease(heroT / .39)));
       hero.style.setProperty("--lid", String(ease((heroT - .33) / .35)));
       hero.style.setProperty("--lift", String(ease((heroT - .53) / .39)));
@@ -82,12 +98,65 @@ export function ScrollField({ moving }: { moving: boolean }) {
   return <div className="scroll-field" aria-hidden="true"><canvas ref={ref} /></div>;
 }
 
-export function Briefcase() {
-  return <figure className="case-display" onPointerMove={event => {
+type CaseScene = {
+  setProgress: (t: number) => void;
+  setPointer: (x: number, y: number) => void;
+  releasePointer: () => void;
+  setFlashlight: (on: boolean) => void;
+  destroy: () => void;
+};
+
+function webglAvailable() {
+  try {
+    const probe = document.createElement("canvas");
+    return Boolean(probe.getContext("webgl2") || probe.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+export function Briefcase({ live = false, flashlight = false }: { live?: boolean; flashlight?: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<CaseScene | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!live || !element || !webglAvailable()) return;
+    let disposed = false;
+    let unsubscribe = () => {};
+    import("./briefcase-scene.js")
+      .then(async ({ createBriefcaseScene }) => {
+        if (disposed) return;
+        const api = (await createBriefcaseScene(element, { progress: heroProgress })) as CaseScene;
+        if (disposed) { api.destroy(); return; }
+        scene.current = api;
+        unsubscribe = subscribeHero((t) => api.setProgress(t));
+        setReady(true);
+      })
+      .catch(() => setReady(false));
+    return () => {
+      disposed = true;
+      unsubscribe();
+      scene.current?.destroy();
+      scene.current = null;
+      setReady(false);
+    };
+  }, [live]);
+
+  useEffect(() => { scene.current?.setFlashlight(flashlight); }, [flashlight, ready]);
+
+  return <figure className="case-display" data-live={live} data-3d={ready && live} onPointerMove={event => {
       if (event.pointerType !== "mouse") return;
       const el = event.currentTarget, box = el.getBoundingClientRect();
-      el.style.setProperty("--inspect", ((event.clientX-box.left)/box.width*18-9)+"deg");
-    }} onPointerLeave={event => event.currentTarget.style.removeProperty("--inspect")} aria-label="A request goes into the briefcase. The brief comes out with a deadline and a question about booking.">
+      const x = (event.clientX - box.left) / box.width * 2 - 1;
+      const y = (event.clientY - box.top) / box.height * 2 - 1;
+      el.style.setProperty("--inspect", (x * 9) + "deg");
+      scene.current?.setPointer(x, y);
+    }} onPointerLeave={event => {
+      event.currentTarget.style.removeProperty("--inspect");
+      scene.current?.releasePointer();
+    }} aria-label="A request goes into the briefcase. The brief comes out with a deadline and a question about booking.">
     <div className="case-prop" aria-hidden="true">
       <div className="case-handle" /><div className="case-back" />
       <div className="case-request"><small>Client message</small><p>“Can we add booking by Dec 11?”</p></div>
@@ -95,5 +164,6 @@ export function Briefcase() {
       <div className="case-pocket"><span className="case-seal"><img src="/briefready.svg" alt="" />BriefReady</span></div>
       <div className="case-lid"><i /><i /></div>
     </div>
+    <canvas ref={canvas} className="case-canvas" aria-hidden="true" />
   </figure>;
 }

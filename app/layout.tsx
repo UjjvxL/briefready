@@ -1,10 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
+import "./tokens.css";
 import "./globals.css";
 import ProductHelp from "./product-help/assistant";
+
+export const viewport: Viewport = { themeColor: "#150d0a" };
 
 export const metadata: Metadata = {
   title: "BriefReady — Launch Rehearsal",

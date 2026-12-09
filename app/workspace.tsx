@@ -1,6 +1,8 @@
 "use client";
 
 import ScopeDeck from "./scope-deck";
+import StudioDock from "./studio-dock";
+import type { DockSummary } from "./studio-dock";
 import { Workbar, Glyph } from "./workbench";
 import Dictate from "./threads/dictate";
 import Link from "next/link";
@@ -28,6 +30,10 @@ const studioSteps = [
 ] as const;
 const sessionKey = "briefready-draft-v1";
 
+function sentence(text: string) {
+  return text ? text[0].toUpperCase() + text.slice(1) : text;
+}
+
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return <section className="panel"><h2>{title}</h2>{children}</section>;
 }
@@ -35,7 +41,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 function Evidence({ source, quote }: { source: string; quote: string | null }) {
   if (!quote || !hasEvidence(source, quote)) return <blockquote>{source}</blockquote>;
   const start = source.indexOf(quote);
-  return <blockquote>{source.slice(0, start)}<mark>{quote}</mark>{source.slice(start + quote.length)}</blockquote>;
+  return <blockquote>{source.slice(0, start)}<mark key={quote}>{quote}</mark>{source.slice(start + quote.length)}</blockquote>;
 }
 
 function RequirementCard({ item, source, onChange, onQuote, onRemove }: {
@@ -48,10 +54,10 @@ function RequirementCard({ item, source, onChange, onQuote, onRemove }: {
   const [editing, setEditing] = useState(!item.text.trim());
   const invalidConfirmation = item.status === "confirmed" && !canConfirm(source, item);
   return (
-    <article className="requirement">
+    <article className="requirement" data-editing={editing} data-status={item.status}>
       <div className="requirement-summary">
         <div>
-          <span className={"pill " + openStatus(item)}>{openStatus(item)}</span>
+          <span className={"pill " + openStatus(item)}>{sentence(openStatus(item))}</span>
           {!editing && item.text && <p className="item-text">{item.text}</p>}
         </div>
         <div className="requirement-actions">
@@ -107,6 +113,7 @@ function ReplyReview({ booking, reply, isSample, onApply }: {
   const [path, setPath] = useState<BookingPath | "">(booking.path ?? "");
   const [date, setDate] = useState("");
   const [proposal, setProposal] = useState<Reply | null>(null);
+  const appliedNotice = useRef<HTMLDivElement>(null);
   const before = proposal && deadlineResult(booking, booking.path ?? proposal.path);
   const proposedBooking = proposal && prepareReply(booking, proposal);
   const after = proposal && proposedBooking && deadlineResult(proposedBooking, proposal.path);
@@ -164,12 +171,14 @@ function ReplyReview({ booking, reply, isSample, onApply }: {
             setProposal(null);
             setText("");
             setDate("");
+            // This button unmounts with the preview; keep focus on the result instead of dropping it to the page.
+            requestAnimationFrame(() => appliedNotice.current?.focus());
           }}>
             Approve and apply
           </button>
         </section>
       )}
-      {reply && <div className="notice" role="status">
+      {reply && <div className="notice" role="status" tabIndex={-1} ref={appliedNotice}>
         <strong>Applied client reply</strong><blockquote>{reply.source}</blockquote>
       </div>}
     </Panel>
@@ -183,36 +192,36 @@ function Handoff({ draft }: { draft: Draft }) {
   const [view, setView] = useState<"brief" | "text">("brief");
   return (
     <article className="dispatch">
-      <header className="dispatch-head"><h2>Handoff brief</h2>
-        <div role="group" aria-label="Brief format">{(["brief","text"] as const).map(mode =>
+      <header className="dispatch-head"><div><span className="dispatch-kicker">Project brief</span><h2>Handoff brief</h2></div>
+        <div role="group" aria-label="Brief format" className="segmented" data-view={view}>{(["brief","text"] as const).map(mode =>
           <button key={mode} type="button" aria-pressed={mode===view} onClick={()=>setView(mode)}>{mode==="brief"?"Reader":"Plain text"}</button>)}</div>
       </header>
       {view==="text" ? <label className="dispatch-export">Brief preview<textarea readOnly rows={14} value={plainText} /></label> :
       <div className="dispatch-body">
-        <section className="dispatch-band settled"><div><span aria-hidden="true">✓</span><h3>Confirmed</h3></div>
+        <section className="dispatch-band settled"><div><span aria-hidden="true"><Glyph name="check" size={14} /></span><h3>Confirmed</h3><small>{confirmed.length}</small></div>
           {confirmed.length ? <ul>{confirmed.map(item=><li key={item.id}>{item.text}</li>)}</ul> : <p>No reviewed confirmations yet.</p>}
         </section>
-        <section className="dispatch-band unresolved"><div><span aria-hidden="true">…</span><h3>Open details</h3></div>
-          {outstanding.length ? <ul>{outstanding.map(item=><li key={item.id}>{item.text} <span className={"pill "+openStatus(item)}>{openStatus(item)}</span></li>)}</ul> : <p>No open details recorded.</p>}
+        <section className="dispatch-band unresolved"><div><span aria-hidden="true">…</span><h3>Open details</h3><small>{outstanding.length}</small></div>
+          {outstanding.length ? <ul>{outstanding.map(item=><li key={item.id}>{item.text} <span className={"pill "+openStatus(item)}>{sentence(openStatus(item))}</span></li>)}</ul> : <p>No open details recorded.</p>}
         </section>
-        {questions.length>0 && <section className="dispatch-band ask"><div><span aria-hidden="true">?</span><h3>Questions for the client</h3></div>
+        {questions.length>0 && <section className="dispatch-band ask"><div><span aria-hidden="true">?</span><h3>Questions for the client</h3><small>{questions.length}</small></div>
           <ol>{questions.map(({text})=><li key={text}>{text}</li>)}</ol></section>}
-        {draft.booking?.path && <section>
+        {draft.booking?.path && <section className="dispatch-band decided">
           <h3>Booking decision</h3>
           <p>{bookingLabels[draft.booking.path]}</p>
           <p>{deadlineTitle[deadlineResult(draft.booking, draft.booking.path).status]}</p>
         </section>}
-        {draft.decision?.approved && <section>
+        {draft.decision?.approved && <section className="dispatch-band decided">
           <h3>Recorded decision</h3><p>{draft.decision.options[draft.decision.approved.option].title}</p>
         </section>}
-        <section>
+        <section className="dispatch-band checklist">
           <h3>Deliverables checklist</h3>
           {checklist.length ? <ul className="deliverable-list">{checklist.map((item) =>
-            <li key={item.id}><span aria-hidden="true">□</span> {item.text}</li>)}</ul> :
+            <li key={item.id}><span className="check-box" aria-hidden="true" /> {item.text}</li>)}</ul> :
             <p>Review a deliverable against the original request to add it here.</p>}
         </section>
       </div>}
-      {check && <div className="notice"><strong>Handoff check pending</strong><p>{check}</p></div>}
+      {check && <div className="notice handoff-check"><strong>Handoff check pending</strong><p>{check}</p></div>}
     </article>
   );
 }
@@ -283,10 +292,17 @@ export default function Workspace() {
     }
     if (!activePanel.current || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
     const motion = gsap.fromTo(activePanel.current,
-      { y: 10, opacity: 0.76 },
-      { y: 0, opacity: 1, duration: 0.31, ease: "power2.out", clearProps: "opacity,transform" });
+      { y: 12, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.46, ease: "expo.out", clearProps: "opacity,transform" });
     return () => { motion.revert(); };
   }, [stage]);
+
+  useEffect(() => {
+    // Only confirmations fade out; fallback instructions stay until the next action.
+    if (!feedback.endsWith(" copied.") && feedback !== "Client reply applied.") return;
+    const timer = setTimeout(() => setFeedback(""), 4600);
+    return () => clearTimeout(timer);
+  }, [feedback]);
 
   function goToStage(next: number) {
     setFeedback("");
@@ -356,33 +372,34 @@ export default function Workspace() {
     setReplyOpen(true);
     goToStage(3);
   }
+  const reviewedCount = items.filter((item) => item.reviewed).length;
+  const decisionValue = booking
+    ? (booking.path ? bookingLabels[booking.path] : "Booking still open")
+    : decision
+      ? (decision.approved ? decision.options[decision.approved.option].title || "Recorded" : "Comparison open")
+      : "Not set up";
+  const dockSummary: DockSummary = draft ? [
+    { label: "Reviewed", value: reviewedCount + " of " + items.length, tone: items.length && reviewedCount === items.length ? "ok" : "warn" },
+    { label: "Questions open", value: String(questions.length), tone: questions.length ? "warn" : "ok" },
+    { label: "Decision", value: decisionValue, tone: booking?.path || decision?.approved ? "ok" : booking || decision ? "risk" : undefined },
+  ] : [{ label: "Draft", value: "No draft yet" }];
 
   return (
     <div className="workbench studio">
       <Workbar area="studio"/>
       <div className="studio-layout">
-          <nav className="studio-dock" aria-label="BriefReady workspace">
-            <div className="dock-track" data-stage={stage}>
-            {studioSteps.map(({path,label},index)=>{
-              const glyph=(["pen","file","fork","send"] as const)[index];
-              const content=<><Glyph name={glyph}/><span>{label}</span></>;
-              return stage===index || (draft&&!working) || index===0 ?
-                <Link key={path} className="dock-step" href={path} aria-current={stage===index?"step":undefined} onClick={event=>{
-                  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-                  event.preventDefault();goToStage(index);
-                }}>{content}</Link>:<span key={path} className="dock-step" aria-disabled="true">{content}</span>;
-            })}
-            </div>
-          </nav>
+          <StudioDock steps={studioSteps} stage={stage} hasDraft={Boolean(draft)} summary={dockSummary}
+            project={isSample ? "Sample project" : draft ? "Private draft in this tab" : "No draft yet"}
+            enabled={(index) => stage === index || Boolean(draft && !working) || index === 0} onGo={goToStage} />
         <main className="studio-main" id="work-content">
         <header className="studio-heading">
           <div>
-            <p className="stage-location">Step {stage+1} of 4 <span>/</span> {isSample?"Sample project":"Private draft in this tab"}</p><h1>{step.title}</h1>
+            <p className="stage-location"><span className="stage-meter" aria-hidden="true">{studioSteps.map((_, index) => <i key={index} data-done={index <= stage} />)}</span>Step {stage+1} of 4 <span className="stage-project"><i aria-hidden="true">/</i>{isSample?"Sample project":"Private draft in this tab"}</span></p><h1>{step.title}</h1>
             <p>{step.hint}</p>
           </div>
           <div className="studio-heading-actions">
-            {draft && stage === 1 && <button type="button" className="primary" onClick={() => goToStage(2)}>Rehearse launch</button>}
-            {draft && stage === 3 && <Link className="thread-share" href="/threads?from=handoff">Discuss in a thread</Link>}
+            {draft && stage === 1 && <button type="button" className="primary" onClick={() => goToStage(2)}>Rehearse launch <Glyph name="next" size={16} /></button>}
+            {draft && stage === 3 && <Link className="thread-share" href="/threads?from=handoff"><Glyph name="threads" size={16} />Discuss in a thread</Link>}
             {draft && stage === 3 && <button type="button" className="primary" onClick={() => copy(exportBrief(draft), "Brief")}>Copy brief</button>}
           </div>
         </header>

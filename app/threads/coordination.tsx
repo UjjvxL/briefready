@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { dateImpact, formatDate } from "../../lib/domain";
+import { compareDates, dateImpact, formatDate } from "../../lib/domain";
 
 export type ThreadRole = "Client" | "Builder";
 export type ScopeRevision = {
@@ -29,7 +29,9 @@ function RevisionDetails({ revision }: { revision: ScopeRevision }) {
       <div><dt>Launch deadline</dt><dd>{formatDate(revision.launch_on ?? "", true)}</dd></div>
       <div><dt>Dependency expected</dt><dd>{formatDate(revision.dependency_on ?? "", true)}</dd></div>
     </dl>
-    <p className="scope-impact">{dateImpact(revision.launch_on ?? "", revision.dependency_on ?? "")}</p>
+    <p className="scope-impact" data-status={compareDates(revision.launch_on ?? "", revision.dependency_on ?? "").status}>
+      <i aria-hidden="true" />{dateImpact(revision.launch_on ?? "", revision.dependency_on ?? "")}
+    </p>
   </div>;
 }
 
@@ -70,7 +72,7 @@ export default function Coordination(props: Props) {
   }
 
   return <section className="coordination" aria-label="Scope and next step">
-    <div className="scope-next">
+    <div className="scope-next" data-waiting={Boolean(waiting && !closed)} data-yours={Boolean(waiting && !closed && roleOf(user) === waiting)}>
       <div><h3>{closed ? "Topic closed" : waiting ? "Waiting on " + (roleOf(user) === waiting ? "you" : waiting.toLowerCase()) : "No next step assigned"}</h3>
         {waiting && !closed && <p>{reason}</p>}</div>
       {!closed && !pending && !loading && <button type="button" aria-expanded={waitEditing} onClick={() => {
@@ -98,12 +100,12 @@ export default function Coordination(props: Props) {
     {editing && !pending && !closed && !loading && <ProposalForm key={latest?.id ?? "first"} latest={latest} source={source} handoff={handoff}
       busy={busy} cancel={() => setEditing(false)} submit={payload => void run("propose", payload, () => setEditing(false))} />}
     {pending && <div className="scope-review">
-      <h4>{pending.summary}</h4>
+      <div className="scope-review-title"><span className="status-chip" data-status="pending">{resultLabels.pending}</span><h4>{pending.summary}</h4></div>
       <p className="soft-note">Proposed by {roleOf(pending.proposed_by).toLowerCase()}{closed ? " · Unresolved when closed" : ""}</p>
-      {pending.source_event !== null && <button type="button" onClick={() => viewMessage(pending.source_event!)}>View source message</button>}
+      {pending.source_event !== null && <button type="button" className="quiet" onClick={() => viewMessage(pending.source_event!)}>View source message</button>}
       <div className="scope-comparison">
-        <section><h4>Previously agreed</h4>{baseline ? <RevisionDetails revision={baseline} /> : <p>No brief has been approved yet.</p>}</section>
-        <section><h4>Proposed revision</h4><RevisionDetails revision={pending} /></section>
+        <section className="scope-card" data-variant="baseline"><h4>Previously agreed</h4>{baseline ? <RevisionDetails revision={baseline} /> : <p className="soft-note">No brief has been approved yet.</p>}</section>
+        <section className="scope-card" data-variant="proposed"><h4>Proposed revision</h4><RevisionDetails revision={pending} /></section>
       </div>
       {!closed && (pending.proposed_by === user
         ? <button type="button" disabled={busy} onClick={() => void run("withdraw", { revision: pending.id })}>Withdraw proposal</button>
@@ -121,15 +123,15 @@ export default function Coordination(props: Props) {
           </form>}
         </div>)}
     </div>}
-    {!pending && latest && !editing && <section className="scope-current"><h4>Agreed brief</h4><RevisionDetails revision={latest} /></section>}
+    {!pending && latest && !editing && <section className="scope-current"><h4><span className="status-chip" data-status="approved">Agreed brief</span></h4><RevisionDetails revision={latest} /></section>}
     {versions.some(version => version.status !== "pending") && <details className="scope-history">
-      <summary>Revision history</summary>
+      <summary>Revision history <span className="history-count">{versions.filter(version => version.status !== "pending").length}</span></summary>
       {versions.filter(version => version.status !== "pending").map(version => <details key={version.id}>
-        <summary>{version.summary} · {resultLabels[version.status]}</summary>
+        <summary><span>{version.summary}</span><span className="status-chip" data-status={version.status}>{resultLabels[version.status]}</span></summary>
         <p>Proposed by {roleOf(version.proposed_by).toLowerCase()}{version.resolved_by && version.resolved_at && <> · Reviewed by {roleOf(version.resolved_by).toLowerCase()} on {formatDate(version.resolved_at.slice(0,10), true)}</>}</p>
         {version.review_note && <p>{version.review_note}</p>}
         <RevisionDetails revision={version} />
-        {version.source_event !== null && <button type="button" onClick={() => viewMessage(version.source_event!)}>View source message</button>}
+        {version.source_event !== null && <button type="button" className="quiet" onClick={() => viewMessage(version.source_event!)}>View source message</button>}
       </details>)}
     </details>}
     <p className="scope-message" role="status">{message}</p>
@@ -150,14 +152,14 @@ function ProposalForm({ latest, source, handoff, busy, submit, cancel }: {
       baseline: latest?.id ?? null, source: source?.id ?? null });
   }}>
     {source && <blockquote>{source.body || "Source message contains attachments."}</blockquote>}
-    <label>What’s changing?<input required maxLength={240} name="summary" placeholder="e.g. Collect a deposit at booking" /></label>
-    <label>Affected deliverable<input required maxLength={240} name="deliverable" defaultValue={latest?.deliverable ?? ""} /></label>
+    <label>What’s changing?<input required maxLength={240} name="summary" autoComplete="off" placeholder="e.g. Collect a deposit at booking…" /></label>
+    <label>Affected deliverable<input required maxLength={240} name="deliverable" autoComplete="off" defaultValue={latest?.deliverable ?? ""} /></label>
     <label>Proposed brief<textarea required rows={6} maxLength={12000} value={brief} onChange={event => setBrief(event.target.value)} /></label>
     <div className="date-row">
       <label>Launch deadline<input type="date" max="9999-12-31" value={launch} onChange={event => setLaunch(event.target.value)} /></label>
       <label>Dependency expected<input type="date" max="9999-12-31" value={dependency} onChange={event => setDependency(event.target.value)} /></label>
     </div>
-    {(launch || dependency) && <p className="scope-impact">{dateImpact(launch,dependency)}</p>}
+    {(launch || dependency) && <p className="scope-impact" data-status={compareDates(launch, dependency).status}><i aria-hidden="true" />{dateImpact(launch,dependency)}</p>}
     <div className="row wrap"><button className="primary" disabled={busy}>Send for review</button><button type="button" disabled={busy} onClick={cancel}>Cancel</button></div>
   </form>;
 }

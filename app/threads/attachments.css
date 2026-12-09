@@ -1,51 +1,81 @@
+/* Files and links in the composer and in posted messages. Reads app/tokens.css. */
 .thread-materials {
   display: grid;
-  gap: .6rem;
-  padding-block: .45rem .7rem;
-  border-bottom: 1px solid var(--rule);
+  gap: .55rem;
+  padding-block: .55rem .6rem;
+  border-top: 1px solid var(--line);
 }
 .material-actions,
 .pending-materials li {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: .45rem;
+  gap: .4rem;
 }
 .material-actions small {
-  color: var(--muted);
-  font-size: .73rem;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: .74rem;
+  font-variant-numeric: tabular-nums;
 }
-.material-actions button,
-.pending-materials li button {
-  min-height: 40px;
-  padding: .35rem .6rem;
+.correspondence .material-actions button {
+  min-height: 36px;
+  padding: .3rem .7rem;
+  border-color: var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
   font-size: .78rem;
+}
+.correspondence .material-actions button:hover:enabled {
+  background: var(--paper-2);
+  color: var(--ink-1);
+}
+.correspondence .material-actions button[aria-expanded="true"] {
+  background: var(--paper-3);
+  color: var(--ink-1);
 }
 .pending-materials {
   display: flex;
   flex-wrap: wrap;
   gap: .35rem;
-  list-style: none;
+  margin: 0;
   padding: 0;
+  list-style: none;
 }
 .pending-materials li {
   max-width: 100%;
   margin: 0;
-  padding-inline: .55rem .16rem;
-  border-radius: 8px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
+  padding: .1rem .15rem .1rem .6rem;
+  border: 1px solid var(--copper-200);
+  border-radius: var(--r-pill);
+  background: var(--copper-100);
+  color: var(--copper-700);
   font-size: .78rem;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pending-materials li { animation: bubble-in .24s var(--ease-out) both; }
 }
 .pending-materials li span {
-  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.pending-materials li button {
-  border-color: transparent;
-  font-size: 1rem;
-  min-width: 36px;
+.correspondence .pending-materials li button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--copper-700);
+  font-size: 1.05rem;
+}
+.correspondence .pending-materials li button:hover:enabled {
+  background: var(--copper-200);
 }
 .material-link {
   display: grid;
@@ -53,57 +83,76 @@
   align-items: end;
   gap: .5rem;
   padding: .7rem;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-1);
 }
 .material-link small {
   grid-column: 1 / -1;
 }
 .material-link small,
 .material-error {
-  color: #8b321e;
+  color: var(--risk-ink);
 }
 .material-error {
-  font-size: .84rem;
   margin-block: .5rem;
+  font-size: .84rem;
 }
 .posted-materials {
   display: grid;
   justify-items: start;
   gap: .4rem;
-  margin-top: .65rem;
 }
 .posted-materials > div {
   min-width: 0;
   max-width: 100%;
 }
-.posted-materials :is(a,button) {
+.correspondence .posted-materials :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .55rem;
   max-width: 100%;
   min-height: 44px;
-  padding: .5rem .65rem;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: #f8efe6;
-  color: var(--ink);
+  padding: .45rem .75rem .45rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper-0);
+  box-shadow: var(--shadow-1);
+  color: var(--ink-1);
   text-align: left;
   text-decoration: none;
   font-size: .82rem;
-  transition: background-color .16s;
+  font-weight: 600;
+  transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
-.posted-materials a:hover {
-  background: #f2e1d0;
+.correspondence .posted-materials :is(a, button):hover:enabled,
+.correspondence .posted-materials a:hover {
+  border-color: var(--copper-300);
+  background: var(--paper-0);
+  transform: translateY(-1px);
 }
 .posted-materials svg {
   flex: none;
+  color: var(--copper-600);
 }
 .posted-materials span {
   overflow-wrap: anywhere;
 }
 .posted-materials small {
-  color: var(--muted);
   flex: none;
+  color: var(--ink-3);
+  font-size: .72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 780px), (pointer: coarse) {
+  .correspondence .material-actions button,
+  .correspondence .pending-materials li button {
+    min-height: 44px;
+  }
+  .correspondence .pending-materials li button { min-width: 44px; }
 }
 @media (max-width: 475px) {
-  .material-actions > small { flex-basis: 100%; }
+  .material-actions > small { flex-basis: 100%; margin-left: 0; }
 }

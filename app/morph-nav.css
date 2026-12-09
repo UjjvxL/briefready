@@ -1,0 +1,332 @@
+/* Bottom morphing navigation */
+.morph {
+  --morph-dur: 560ms;
+  --morph-ease: cubic-bezier(0.2, 0.9, 0.2, 1);
+  --morph-radius: 26px;
+  --clip-t: 100%;
+  --clip-r: 0px;
+  --clip-b: 0px;
+  --clip-l: 0px;
+  --bar-r: 30px;
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(660px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  display: grid;
+  pointer-events: none;
+  font-family: var(--font-ui);
+  color: var(--cream-1);
+  filter: drop-shadow(0 18px 28px rgb(8 4 2 / 0.5)) drop-shadow(0 2px 6px rgb(8 4 2 / 0.3));
+  animation: morph-arrive 900ms 1.1s var(--ease-out) both;
+}
+@keyframes morph-arrive {
+  from { translate: 0 calc(100% + 40px); opacity: 0; }
+  to { translate: 0 0; opacity: 1; }
+}
+
+.morph-shell,
+.morph-fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: clip-path var(--morph-dur) var(--morph-ease);
+}
+.morph-shell {
+  background: rgb(255 214 182 / 0.2);
+  clip-path: inset(var(--clip-t) var(--clip-r) var(--clip-b) var(--clip-l) round var(--bar-r));
+}
+.morph-fill {
+  background:
+    radial-gradient(120% 90% at 50% 120%, rgb(217 120 74 / 0.22), transparent 60%),
+    linear-gradient(180deg, #34211a, #1f130e);
+  clip-path: inset(
+    calc(var(--clip-t) + 1px) calc(var(--clip-r) + 1px) calc(var(--clip-b) + 1px) calc(var(--clip-l) + 1px)
+    round calc(var(--bar-r) - 1px)
+  );
+}
+.morph[data-open="true"] .morph-shell {
+  clip-path: inset(0 0 0 0 round var(--morph-radius));
+  pointer-events: auto;
+}
+.morph[data-open="true"] .morph-fill {
+  clip-path: inset(1px 1px 1px 1px round calc(var(--morph-radius) - 1px));
+}
+
+/* Panel */
+.morph-panel {
+  position: relative;
+  padding: 26px 26px 14px;
+  opacity: 0;
+  transform: translateY(14px) scale(0.985);
+  transform-origin: 50% 100%;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    transform 260ms var(--ease-out),
+    visibility 0s linear 260ms;
+}
+.morph[data-open="true"] .morph-panel {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 260ms ease 140ms,
+    transform 520ms var(--ease-out) 110ms,
+    visibility 0s linear 0s;
+}
+
+/* Bar */
+.morph-bar {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  min-height: 60px;
+  pointer-events: auto;
+}
+.morph-home,
+.morph-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--cream-1);
+  transition: background-color var(--dur-1) ease, transform var(--dur-1) ease;
+}
+.morph-home img {
+  border-radius: 9px;
+  transition: transform var(--dur-2) var(--ease-spring);
+}
+.morph-home:hover img { transform: rotate(-8deg) scale(1.06); }
+.morph-toggle:hover { background: rgb(255 226 204 / 0.1); }
+.morph-toggle:active { transform: scale(0.94); }
+.morph-toggle span {
+  position: absolute;
+  width: 18px;
+  height: 1.6px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 380ms var(--ease-out);
+}
+.morph-toggle span:first-child { transform: translateY(-3.5px); }
+.morph-toggle span:last-child { transform: translateY(3.5px); }
+.morph[data-open="true"] .morph-toggle span:first-child { transform: rotate(45deg); }
+.morph[data-open="true"] .morph-toggle span:last-child { transform: rotate(-45deg); }
+.morph-toggle { position: relative; }
+
+.morph-track {
+  --hl-x: 0px;
+  --hl-w: 0px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+}
+.morph-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--r-pill);
+  background: linear-gradient(160deg, #f8dcc3, #eab48f);
+  box-shadow: inset 0 1px #fff6ea;
+  clip-path: inset(0 calc(100% - var(--hl-x) - var(--hl-w)) 0 var(--hl-x) round 999px);
+  transition: clip-path 520ms var(--morph-ease);
+}
+.morph-tab {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  color: var(--cream-2);
+  font-size: 0.86rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 240ms ease;
+}
+.morph-tab:hover { color: var(--cream-1); }
+.morph-tab[aria-current] { color: var(--espresso-800); }
+.morph-current {
+  display: none;
+  min-width: 0;
+  flex: 1;
+  padding-inline: 6px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--cream-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.morph :focus-visible {
+  outline: 2px solid var(--copper-300);
+  outline-offset: 2px;
+}
+
+/* Landing menu content */
+.morph-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 22px 28px;
+}
+.morph-menu-links {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.morph-menu-links li { margin: 0; }
+.morph-menu-links a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px;
+  color: var(--cream-1);
+  text-decoration: none;
+  font: 420 clamp(1.5rem, 3.4vw, 2rem)/1.15 var(--font-display);
+  letter-spacing: -0.03em;
+  border-bottom: 1px solid var(--line-dark);
+  transition: color var(--dur-1) ease;
+}
+.morph-menu-links a small {
+  font: 600 0.74rem/1 var(--font-ui);
+  letter-spacing: 0;
+  color: var(--cream-3);
+  font-variant-numeric: tabular-nums;
+}
+.morph-menu-links a:hover { color: var(--copper-300); }
+.morph-menu-links a:hover small { color: var(--copper-300); }
+.morph-menu-side {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.morph-menu-side p {
+  color: var(--cream-2);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.morph-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--cream-1);
+  color: var(--espresso-800);
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-decoration: none;
+  transition: transform var(--dur-1) ease, background-color var(--dur-1) ease;
+}
+.morph-cta:hover { background: #ffe1c9; transform: translateY(-1px); }
+.morph-cta.is-quiet {
+  background: transparent;
+  color: var(--cream-1);
+  box-shadow: inset 0 0 0 1px var(--line-dark-strong);
+}
+.morph-cta.is-quiet:hover { background: rgb(255 226 204 / 0.08); }
+.morph-menu-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-dark);
+  font-size: 0.8rem;
+  color: var(--cream-3);
+}
+.morph-menu-foot a {
+  color: var(--cream-2);
+  text-underline-offset: 3px;
+}
+.morph-menu-foot a:hover { color: var(--cream-1); }
+.morph-switches {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.morph-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-dark-strong);
+  background: transparent;
+  color: var(--cream-2);
+  font: 650 0.78rem/1 var(--font-ui);
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+.morph-switch:hover { background: rgb(255 226 204 / 0.08); color: var(--cream-1); }
+.morph-switch i {
+  width: 26px;
+  height: 15px;
+  border-radius: 99px;
+  background: rgb(255 226 204 / 0.2);
+  position: relative;
+  transition: background-color var(--dur-2) ease;
+}
+.morph-switch i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--cream-1);
+  transition: transform var(--dur-2) var(--ease-spring);
+}
+.morph-switch[aria-pressed="true"] { color: var(--cream-1); }
+.morph-switch[aria-pressed="true"] i { background: var(--copper-400); }
+.morph-switch[aria-pressed="true"] i::after { transform: translateX(11px); }
+
+@media (max-width: 720px) {
+  .morph {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+  }
+  .morph-bar {
+    justify-self: stretch;
+    margin-right: 76px;
+  }
+  .morph-track { display: none; }
+  .morph-current { display: block; }
+  .morph-panel { padding: 20px 18px 12px; }
+  .morph-menu { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .morph-switches { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .morph { animation: none; }
+  .morph-shell,
+  .morph-fill,
+  .morph-panel,
+  .morph-highlight,
+  .morph-toggle span,
+  .morph-switch i::after {
+    transition: none !important;
+  }
+}

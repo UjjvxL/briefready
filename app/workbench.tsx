@@ -20,12 +20,19 @@ const paths = {
   stack: "m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5",
   check: "m5 12 4 4L19 6",
   quote: "M4 7h6v6l-4 4m8-10h6v6l-4 4",
+  menu: "M4 8h16M4 16h10",
+  close: "M6 6l12 12M18 6 6 18",
+  home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
+  shield: "M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  dot: "M12 12h.01",
 };
+export type GlyphName = keyof typeof paths;
 export function Glyph({
   name,
   size = 18,
 }: {
-  name: keyof typeof paths;
+  name: GlyphName;
   size?: number;
 }) {
   return (
@@ -52,25 +59,27 @@ export function Workbar({
   account?: ReactNode;
 }) {
   return (
-    <header className="workbar">
+    <header className="workbar" data-area={area}>
       <a className="work-skip" href="#work-content">
         Skip to content
       </a>
-      <Link href="/" className="work-brand">
-        <Image width={32} height={32} src="/briefready.svg" alt="" />
-        <b>BriefReady</b>
+      <Link href="/" className="work-brand" aria-label="BriefReady home">
+        <Image width={30} height={30} src="/briefready.svg" alt="" />
+        <b>
+          Brief<span>Ready</span>
+        </b>
       </Link>
-      <nav aria-label="Product navigation">
+      <nav aria-label="Product navigation" className="area-switch" data-area={area}>
         <Link href="/app" aria-current={area === "studio" ? "page" : undefined}>
-          <Glyph name="studio" />
-          Draft studio
+          <Glyph name="studio" size={16} />
+          <span>Draft studio</span>
         </Link>
         <Link
           href="/threads"
           aria-current={area === "threads" ? "page" : undefined}
         >
-          <Glyph name="threads" />
-          Shared threads
+          <Glyph name="threads" size={16} />
+          <span>Shared threads</span>
         </Link>
       </nav>
       {account && <div className="work-account">{account}</div>}

@@ -21,5 +21,5 @@ export default function Dictate({append,disabled=false}:{append:(text:string)=>v
   mic.onend=()=>setActive(false);setNote("");
   try{mic.start();setActive(true);}catch{setNote("Could not start microphone.");}
  }
- return <div className="dictate"><select value={lang} aria-label="Dictation language" onChange={e=>setLang(e.target.value)} disabled={active||disabled}><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button type="button" disabled={disabled&&!active} aria-pressed={active} onClick={start}>{active?"Stop listening":"Dictate"}</button><small role="status">{note}</small></div>;
+ return <div className="dictate" data-active={active}><select value={lang} aria-label="Dictation language" onChange={e=>setLang(e.target.value)} disabled={active||disabled}><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button type="button" className="dictate-button" disabled={disabled&&!active} aria-pressed={active} onClick={start}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0M12 19v2"/></svg>{active?"Stop listening":"Dictate"}</button><small role="status">{note}</small></div>;
 }

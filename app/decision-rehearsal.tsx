@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { compareDates, dateImpact, decisionCard, formatDate, readyToCompare } from "../lib/domain";
 import type { Decision, DecisionIndex, DecisionOption } from "../lib/domain";
+import DateTimeline from "./studio-timeline";
 
 const optionSlots = [0, 1] as const;
 
@@ -17,7 +18,7 @@ export function DecisionRehearsal({ decision, onChange, onCopy, onReview }: {
     onChange({ ...decision, options });
   }
 
-  return <section className="panel">
+  return <section className="panel decision-panel">
     <div className="stage-intro">
       <h2>Compare two ways to build it</h2>
       <p>Choose one open question. Describe what changes and what each option needs.</p>
@@ -52,6 +53,8 @@ export function DecisionRehearsal({ decision, onChange, onCopy, onReview }: {
             <input type="date" max="9999-12-31" value={option.expected} onChange={(event) => updateOption(index, "expected", event.target.value)} />
           </label>
           <p className={"signal " + impact.status}>{dateImpact(decision.launch, option.expected)}</p>
+          {(decision.launch || option.expected) && <DateTimeline tone="light" launch={decision.launch} expected={option.expected}
+            launchLabel="Launch" expectedLabel="Dependency" />}
           <label>How we’d check it
             <input value={option.check} maxLength={300} onChange={(event) => updateOption(index, "check", event.target.value)} />
           </label>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { bookingDecision, bookingLabels, deadlineResult, decisionCard, formatDate } from "../lib/domain";
 import type { Booking, BookingPath } from "../lib/domain";
+import DateTimeline from "./studio-timeline";
 
 const paths = ["external", "onsite"] as const;
 const setup = {
@@ -26,7 +27,11 @@ function VisitorPreview({ path }: { path: BookingPath }) {
   const [slot, setSlot] = useState("");
   return (
     <div className="visitor">
-      <div className="preview-bar"><span>Visitor preview</span><span>Simulation</span></div>
+      <div className="preview-bar">
+        <span className="chrome-dots" aria-hidden="true"><i /><i /><i /></span>
+        <span className="chrome-address">Visitor preview</span>
+        <span className="chrome-tag">Simulation</span>
+      </div>
       <div className="preview-screen">
         <h3>Book an appointment</h3>
         <p>{path === "external" ? "The visitor starts on your site and continues to your booking provider." :
@@ -74,6 +79,7 @@ export default function BookingRehearsal({ booking, preview, onChange, onPreview
           const option = deadlineResult(booking, path);
           return (
             <button type="button" key={path} className="option" aria-pressed={preview === path} onClick={() => onPreview(path)}>
+              <i className="option-check" aria-hidden="true" />
               <strong>{bookingLabels[path]}</strong>
               <span>{setup[path]}</span>
               <span className={"signal " + option.status}>{timing(option.days)}</span>
@@ -86,7 +92,8 @@ export default function BookingRehearsal({ booking, preview, onChange, onPreview
         <div className="impact" aria-live="polite">
           <span className={"signal " + result.status}>{timing(result.days)}</span>
           <h3>{deadlineTitle[result.status]}</h3>
-          <div className={"risk-line " + result.status} key={preview + result.status + result.days} aria-hidden="true"><i /><b /><i /></div>
+          <DateTimeline key={preview + booking.launch + result.expected} launch={booking.launch} expected={result.expected}
+            expectedLabel={preview === "external" ? "Link expected" : "Setup expected"} />
           <dl className="impact-dates">
             <div><dt>Booking deadline</dt><dd>{formatDate(booking.launch, true)}</dd></div>
             <div><dt>{preview === "external" ? "Approved link expected" : "On-site setup expected"}</dt>
