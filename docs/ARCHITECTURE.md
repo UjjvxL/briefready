@@ -29,6 +29,7 @@ Browser (Next.js client components)
 
 | Path | Responsibility |
 | --- | --- |
+| `app/landing.tsx`, `app/paper-scene.ts`, `app/landing-steps.tsx` | Landing page: the paper scene (three.js, loaded on demand, text fallback), the three product frames, smooth scrolling |
 | `app/workspace.tsx`, `lib/local-draft.ts`, `lib/domain.ts` | Draft Studio, Launch Rehearsal, reply review, handoff |
 | `app/threads/inbox.tsx` | Topic list, conversation, composer, polling, acting role in practice topics |
 | `app/threads/coordination.tsx` | Scope & delivery panel: next step, Scope, Checks and GitHub tabs, proposal form |

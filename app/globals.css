@@ -161,4 +161,3 @@ details > :not(summary) { margin-top: .6rem; }
 .privacy-page h2{font:550 1.45rem/1.2 var(--font-display);margin-bottom:.65rem}
 .privacy-page p+p{margin-top:.85rem}
 .privacy-page a{color:var(--copper-dark)}
-.cinema-footer a{text-decoration:underline;text-underline-offset:.22em}

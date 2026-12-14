@@ -97,6 +97,11 @@ Features marked **New** were added after Round 2. [ROUND3.md](ROUND3.md) describ
   - Wikipedia lookups on request
   - on-device answers and reply drafting where Chrome supports them
 
+## Landing page
+
+- A client's words drift as slips of paper and, as the page scrolls, settle onto one agreed brief (WebGL, loaded on demand). Without WebGL or with reduced motion the finished brief is shown as text.
+- The three steps, Brief, Approve and Verify, are shown with frames taken from the product: the drafted brief, the phone decision sheet and an acceptance check that turns to Needs retest.
+
 ## Quality
 
 - Responsive from phones to desktop.

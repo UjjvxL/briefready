@@ -92,6 +92,36 @@ const github = await startMockGitHub(4010);
 let failed = false;
 
 try {
+  console.log("\nLanding page");
+  await step("landing: the headline, the hero scene and the approve frame render, and the main button opens the studio", async () => {
+    const page = await browse(browser, null);
+    await page.goto("/");
+    await waitText(page, "Agree on the work");
+    await page.waitForSelector(".landing[data-intro='done']");
+    await page.waitForFunction(() => document.querySelector(".lp-canvas") || document.querySelector(".brief-card"));
+    await page.getByRole("button", { name: "Approve this revision" }).click();
+    await waitText(page, "Approved. The builder sees it in the thread.");
+    // The check card turns to "Needs retest" a moment after it comes into view.
+    await page.locator(".demo-check").scrollIntoViewIfNeeded();
+    await waitText(page, "Needs retest");
+    await shot(page, "landing-desktop");
+    await page.getByRole("link", { name: "Start a brief" }).first().click();
+    await page.waitForURL(/\/app(\/|\?|$)/);
+    await page.context().close();
+  });
+
+  await step("landing: with reduced motion a phone gets the finished brief as text and no scene", async () => {
+    const context = await browser.newContext({ viewport: phone, baseURL: APP, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto("/");
+    await waitText(page, "Approved by the client");
+    await waitText(page, "Needs retest");
+    expect((await page.locator(".lp-canvas").count()) === 0, "No scene should load under reduced motion");
+    await shot(page, "landing-phone-static");
+    await context.close();
+  });
+
   console.log("\nDraft studio (no account)");
   await step("judge demo: booking rehearsal, reply review and pending handoff check", async () => {
     const page = await browse(browser, null);
