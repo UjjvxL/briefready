@@ -90,12 +90,27 @@ function GlassRehearsal({ moving }: { moving: boolean }) {
   </div>;
 }
 
+// True when this browser already holds a Shared Threads session. supabase-js keeps it in localStorage
+// under sb-<project>-auth-token; reading the key avoids loading Supabase on the landing page.
+function hasThreadsSession() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) return false;
+  try {
+    return Boolean(localStorage.getItem("sb-" + new URL(url).hostname.split(".")[0] + "-auth-token"));
+  } catch {
+    return false;
+  }
+}
+
 export default function Landing() {
   const scene = useRef<HTMLDivElement>(null);
+  const [signedIn, setSignedIn] = useState(false);
   const [lightOn, setLightOn] = useState(true);
   const [motionPreference, setMotionPreference] = useState<"system" | "on" | "off">("system");
   const [systemReduced, setSystemReduced] = useState<boolean | null>(null);
   const motionOn = motionPreference === "on" || (motionPreference === "system" && systemReduced === false);
+
+  useEffect(() => { setSignedIn(hasThreadsSession()); }, []);
 
   useEffect(() => {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
@@ -141,7 +156,7 @@ export default function Landing() {
             <span>Brief<span>Ready</span></span>
           </Link>
           <div className="lp-top-actions">
-            <Link className="lp-top-link" href="/threads">Sign in</Link>
+            <Link className="lp-top-link" href="/threads">{signedIn ? "Your threads" : "Sign in"}</Link>
             <Link className="lp-button lp-button-cream lp-button-small" href="/app">Open studio <span aria-hidden="true">↗</span></Link>
           </div>
         </div>
@@ -245,7 +260,7 @@ export default function Landing() {
               <p>Paste a client message and get a reviewable brief in a minute.</p>
               <Link className="morph-cta" href="/app" onClick={close}>Open the studio <span aria-hidden="true">→</span></Link>
               <Link className="morph-cta is-quiet" href="/app?example=booking" onClick={close}>Try the booking example <span aria-hidden="true">→</span></Link>
-              <Link className="morph-cta is-quiet" href="/threads" onClick={close}>Sign in to shared threads <span aria-hidden="true">→</span></Link>
+              <Link className="morph-cta is-quiet" href="/threads" onClick={close}>{signedIn ? "Open your shared threads" : "Sign in to shared threads"} <span aria-hidden="true">→</span></Link>
             </div>
             <div className="morph-menu-foot">
               <Link href="/privacy" onClick={close}>Privacy</Link>
