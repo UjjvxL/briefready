@@ -93,41 +93,64 @@ let failed = false;
 
 try {
   console.log("\nLanding page");
-  await step("landing: the headline and hero scene render, the steps follow the scroll, and the main button opens the studio", async () => {
+  await step("landing: the headline and buttons render first, a deep link opens its chapter, and the demo drafts the visitor's own request into Draft Studio", async () => {
     const page = await browse(browser, null);
     await page.goto("/");
-    await page.getByRole("heading", { name: "Agree on the work before you build it." }).waitFor();
-    await page.waitForSelector(".landing[data-intro='done']");
-    await page.waitForFunction(() => document.querySelector(".hero-canvas") || document.querySelector(".hero-sketch"));
-    if (await page.locator(".how[data-static='false']").count()) {
-      // With WebGL the section is pinned and the phone turns: halfway through it, the second step is the active one.
-      await page.evaluate(() => {
-        const bounds = document.querySelector("#how").getBoundingClientRect();
-        window.scrollTo(0, bounds.top + window.scrollY + (bounds.height - window.innerHeight) * 0.5);
-      });
-      await page.waitForFunction(() => document.querySelector(".how-step[data-active='true'] strong")?.textContent === "Approve");
-    } else {
-      await page.getByRole("button", { name: "Approve this revision" }).click();
-      await waitText(page, "Approved. The builder sees it in the thread.");
-    }
-    await page.getByText("GitHub issues").first().scrollIntoViewIfNeeded();
+    await page.getByRole("heading", { name: "From a messy message to a project you both agree on." }).waitFor();
+    await page.getByRole("link", { name: "Start a brief" }).first().waitFor();
+    await page.getByRole("link", { name: "Experience the workflow" }).waitFor();
+    // Scrolling back to a chapter rebuilds it, so a link straight to one shows that chapter's words.
+    await page.goto("/#rehearse");
+    await page.getByRole("heading", { name: "Rehearse the launch before you build." }).waitFor();
+    await page.goto("/");
+    await page.getByRole("link", { name: "Experience the workflow" }).click();
+    await page.locator("#demo-request").waitFor();
+    // The demo runs in the tab: drafting sends nothing anywhere.
+    const sent = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET" && !request.url().includes("/_next/")) sent.push(request.method() + " " + request.url());
+    });
+    await page.locator("#demo-request").fill("We run a bakery in Pune. Customers must see the menu with prices and photos. Maybe cake orders for pickup too? Launch before Diwali.");
+    await page.getByRole("button", { name: "Draft the brief" }).click();
+    await page.getByRole("heading", { name: "Your draft" }).waitFor();
+    const result = await page.locator(".demo-result").innerText();
+    expect(/Confirmed requirements/.test(result) && /Ambiguous expectations/.test(result), "The draft should group evidence and open decisions");
+    expect(/Customers must see the menu with prices and photos/.test(result), "The draft should quote the visitor's own words");
+    expect(sent.length === 0, "The demo should not send anything: " + sent.join(", "));
     await shot(page, "landing-desktop");
-    await page.getByRole("link", { name: "Start a brief" }).last().click();
-    await page.waitForURL(/\/app(\/|\?|$)/);
+    await page.getByRole("button", { name: "Continue in Draft Studio" }).click();
+    await page.waitForURL(/\/app\/brief$/);
+    await waitText(page, "We run a bakery in Pune.");
+    // The tab now holds that brief: a second demo draft waits for a decision instead of replacing it.
+    await page.goto("/#workflow");
+    await page.locator("#demo-request").fill("Need a portfolio site for my wedding photography. Clients should book a call.");
+    await page.getByRole("button", { name: "Draft the brief" }).click();
+    await page.getByRole("button", { name: "Continue in Draft Studio" }).click();
+    await waitText(page, "This tab already holds a brief, so nothing was replaced.");
+    await page.getByRole("button", { name: "Keep my brief" }).click();
+    await page.waitForURL(/\/app$/);
+    await waitText(page, "We run a bakery in Pune.");
+    expect(!(await page.getByText("This tab already holds a brief").count()), "The offer should close");
     await page.context().close();
   });
 
-  await step("landing: with reduced motion a phone gets the three steps as plain frames and no phone scene", async () => {
+  await step("landing: with reduced motion a phone gets the story as plain frames, no scene, and working feature controls", async () => {
     const context = await browser.newContext({ viewport: phone, baseURL: APP, reducedMotion: "reduce" });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     await page.goto("/");
-    await page.getByRole("heading", { name: "Agree on the work before you build it." }).waitFor();
-    await page.getByRole("button", { name: "Approve this revision" }).click();
-    await waitText(page, "Approved. The builder sees it in the thread.");
-    await page.locator(".demo-check").scrollIntoViewIfNeeded();
-    await waitText(page, "Needs retest");
-    expect((await page.locator(".phone-canvas").count()) === 0, "No phone scene should load under reduced motion");
+    await page.getByRole("heading", { name: "From a messy message to a project you both agree on." }).waitFor();
+    await page.waitForSelector(".landing[data-mode='static']");
+    await page.getByRole("heading", { name: "Rehearse the launch before you build." }).scrollIntoViewIfNeeded();
+    await waitText(page, "12 days late");
+    await page.getByRole("heading", { name: "Signed off, and kept that way." }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    expect(await page.locator(".landing").getAttribute("data-ready") !== "true", "No scene should load under reduced motion");
+    await page.getByRole("tab", { name: /^GitHub issues/ }).click();
+    await page.getByRole("button", { name: "Create issue" }).click();
+    await waitText(page, "Simulated. Nothing was sent to GitHub.");
+    await page.getByRole("tab", { name: /^Practice mode/ }).click();
+    await waitText(page, "Acting as");
     await shot(page, "landing-phone-static");
     await context.close();
   });

@@ -17,8 +17,9 @@ import {
 import type { Booking, BookingPath, Draft, QuestionPriority, Reply, Requirement, RequirementKind, RequirementStatus } from "../lib/domain";
 import { draftLocally } from "../lib/local-draft";
 import { sampleDraft, sampleReply, sampleRequest } from "../lib/sample";
-import { restoreWorkspace } from "../lib/session";
+import { parseDraft, restoreWorkspace } from "../lib/session";
 import { readCapture, removeCapture } from "../lib/capture";
+import { readHandoff, removeHandoff } from "../lib/handoff";
 import BookingRehearsal, { deadlineTitle } from "./booking-rehearsal";
 import { DecisionRehearsal, DecisionReplyReview } from "./decision-rehearsal";
 
@@ -233,6 +234,8 @@ export default function Workspace() {
   const step = studioSteps[stage];
   const [source, setSource] = useState("");
   const [capture, setCapture] = useState("");
+  // A draft opened from the landing page or the booking example while this tab already holds a brief.
+  const [incoming, setIncoming] = useState<{ draft: Draft; label: string; stage: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [restored, setRestored] = useState(false);
   const [preview, setPreview] = useState<BookingPath>("external");
@@ -254,18 +257,26 @@ export default function Workspace() {
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get("from") === "capture") setCapture(readCapture());
-      if (url.searchParams.get("example") === "booking") {
-        setSource(sampleDraft.source);
-        setDraft(sampleDraft);
-        router.replace(studioSteps[2].path);
+      const fromDemo = url.searchParams.get("from") === "demo" ? parseDraft(readHandoff()) : null;
+      const arriving = fromDemo
+        ? { draft: fromDemo, label: "The draft from the home page", stage: 1 }
+        : url.searchParams.get("example") === "booking" ? { draft: sampleDraft, label: "The booking example", stage: 2 } : null;
+      const saved = sessionStorage.getItem(sessionKey);
+      const data = saved ? restoreWorkspace(saved) : null;
+      const hasWork = Boolean(data && (data.draft || data.source.trim()));
+      if (arriving && !hasWork) {
+        setSource(arriving.draft.source);
+        setDraft(arriving.draft);
+        if (fromDemo) removeHandoff();
+        router.replace(studioSteps[arriving.stage].path);
       } else {
-        const saved = sessionStorage.getItem(sessionKey);
-        const data = saved ? restoreWorkspace(saved) : null;
         if (data) {
           setSource(data.source);
           setDraft(data.draft);
           setPreview(data.preview);
         }
+        // Never replace a brief without asking: offer the arriving draft instead.
+        if (arriving) setIncoming(arriving);
       }
     } catch { /* Keep the workspace available if storage is blocked. */ }
     setRestored(true);
@@ -311,7 +322,7 @@ export default function Workspace() {
     router.push(studioSteps[next].path, { scroll: false });
   }
 
-  function loadDraft(next: Draft) {
+  function loadDraft(next: Draft, stageAfter = 1) {
     setDraft(next);
     setSource(next.source);
     setPreview(next.booking?.path ?? "external");
@@ -320,7 +331,7 @@ export default function Workspace() {
     setFeedback("");
     setError("");
     setReplyOpen(false);
-    goToStage(1);
+    goToStage(stageAfter);
   }
 
   async function extract() {
@@ -407,6 +418,19 @@ export default function Workspace() {
         <div ref={activePanel} role="region" className="active-panel" tabIndex={-1} aria-label={step.label}>
         {stage === 0 && <section className="intake-surface">
           <div className="intake-editor">
+              {incoming && <div className="notice" role="region" aria-label="Draft waiting">
+                <p>{incoming.label} is ready. This tab already holds a brief, so nothing was replaced.</p>
+                <div className="row wrap">
+                  <button type="button" className="primary" onClick={() => {
+                    const next = incoming;
+                    setIncoming(null);
+                    removeHandoff();
+                    loadDraft(next.draft, next.stage);
+                  }}>Open it instead</button>
+                  <button type="button" onClick={() => { setIncoming(null); removeHandoff(); router.replace("/app"); }}>Keep my brief</button>
+                </div>
+                <small>Opening it replaces the brief in this tab.</small>
+              </div>}
               {capture && <div className="notice" role="region" aria-label="Captured text">
                 <p>Your browser selection is ready to add to the request.</p>
                 <div className="row wrap">

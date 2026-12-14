@@ -99,9 +99,26 @@ Features marked **New** were added after Round 2. [ROUND3.md](ROUND3.md) describ
 
 ## Landing page
 
-- A copper thread winds itself into a ball while the page loads and, as the visitor scrolls, unwinds into one straight line: one thread from the first message to the last check (WebGL, loaded on demand). Without WebGL it is drawn flat; with reduced motion the finished ball is drawn once.
-- "How it works" pins while a 3D phone shows the client's side of each step: the chat with the brief link, the scope change to approve, the approval and the check that went back to Needs retest. Without WebGL or with reduced motion the same steps are plain frames: the drafted brief, the decision sheet and the acceptance check.
-- A band of things clients say, the features with a preview that follows the pointer, and a footer with a switch that turns motion off or on for the page.
+- One continuous story, told by an espresso-leather briefcase with copper hardware (WebGL, loaded on demand). As the visitor scrolls:
+  - a client's chat message, voice note, photo and PDF fly to the case;
+  - it opens, and the camera moves in;
+  - the papers fan out into evidence, uncertainties and questions;
+  - two launch options unfold side by side;
+  - the client approves a revision in the thread, the builder turns it into a GitHub issue, and the client verifies the preview;
+  - the signed-off brief goes back in the case and the latch closes.
+
+  The backdrop blends from espresso silk to warm paper, an ivory desk and deep copper.
+- Every pose follows the scroll position. Scrolling back rebuilds the earlier state, and a link to a chapter (for example `/#rehearse`) opens on it.
+- The headline and both buttons are in the page's HTML, so they work before the scene loads. Without WebGL, or with reduced motion, the case is drawn and each chapter is a plain frame with the same content.
+- "Experience the workflow" opens a demo that needs no account. The visitor's own request, or an example, is drafted in the tab by the same engine Draft Studio uses and grouped into:
+  - confirmed requirements;
+  - ambiguous expectations;
+  - missing decisions;
+  - suggested client questions.
+
+  "Continue in Draft Studio" opens the draft there. If the tab already holds a brief, the studio asks before replacing it. The demo sends nothing anywhere.
+- Feature tabs cover the Chrome extension, WhatsApp and Instagram sharing, revision history, practice mode, AI assistance, GitHub issues, client verification and acceptance testing. Each is either a live control or a simulation that says so and sends nothing.
+- A footer switch turns motion off or on for the page.
 
 ## Quality
 

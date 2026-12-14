@@ -57,3 +57,9 @@ export function restoreWorkspace(value: string) {
     preview: previous.data.booking?.path ?? "external" as const,
   };
 }
+
+/** A draft handed over from elsewhere in the app, such as the landing page's demo, checked before use. */
+export function parseDraft(value: unknown) {
+  const result = draft.safeParse(value);
+  return result.success ? result.data : null;
+}

@@ -29,9 +29,11 @@ Browser (Next.js client components)
 
 | Path | Responsibility |
 | --- | --- |
-| `app/landing.tsx`, `app/landing.css`, `app/landing-fx.tsx`, `app/landing-copy.ts` | Landing page: layout, scroll-driven motion (GSAP ScrollTrigger, Lenis), split headings, the pointer, feature previews and copy |
-| `app/thread-scene.ts`, `app/thread-math.ts` | Hero scene (three.js, loaded on demand): a copper thread that winds into a ball and unwinds into a line as the page scrolls; drawn flat without WebGL |
-| `app/phone-scene.ts`, `app/phone-screens.ts`, `app/landing-steps.tsx` | "How it works": a 3D phone showing the client's screens as the section scrolls, with the same three steps as plain HTML frames without WebGL or motion |
+| `app/landing.tsx`, `app/landing.css`, `app/landing-copy.ts` | Landing page: the fixed stage, story progress from the scroll position (Lenis), captions and progress rail, deep links, the motion switch, and all copy |
+| `app/case-scene.ts`, `app/case-textures.ts` | The briefcase story (three.js, loaded on demand): one scene whose case, camera, papers and backdrop are pure functions of story progress, so scrolling back rebuilds each state. The papers are drawn on canvases |
+| `app/case-sketch.tsx`, `app/landing-stills.tsx` | Without WebGL or with reduced motion: the drawn case, and each chapter as a plain HTML frame |
+| `app/landing-demo.tsx`, `lib/handoff.ts` | The demo, with no account: drafts the visitor's request in the tab with the studio's engine and hands it to Draft Studio at `/app?from=demo`, which asks before replacing a brief |
+| `app/landing-features.tsx` | Feature tabs: live controls, or simulations labelled as such that never send anything |
 | `app/workspace.tsx`, `lib/local-draft.ts`, `lib/domain.ts` | Draft Studio, Launch Rehearsal, reply review, handoff |
 | `app/threads/inbox.tsx` | Topic list, conversation, composer, polling, acting role in practice topics |
 | `app/threads/coordination.tsx` | Scope & delivery panel: next step, Scope, Checks and GitHub tabs, proposal form |
