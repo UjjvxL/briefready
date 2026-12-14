@@ -93,31 +93,41 @@ let failed = false;
 
 try {
   console.log("\nLanding page");
-  await step("landing: the headline, the hero scene and the approve frame render, and the main button opens the studio", async () => {
+  await step("landing: the headline and hero scene render, the steps follow the scroll, and the main button opens the studio", async () => {
     const page = await browse(browser, null);
     await page.goto("/");
-    await waitText(page, "Agree on the work");
+    await page.getByRole("heading", { name: "Agree on the work before you build it." }).waitFor();
     await page.waitForSelector(".landing[data-intro='done']");
-    await page.waitForFunction(() => document.querySelector(".lp-canvas") || document.querySelector(".brief-card"));
-    await page.getByRole("button", { name: "Approve this revision" }).click();
-    await waitText(page, "Approved. The builder sees it in the thread.");
-    // The check card turns to "Needs retest" a moment after it comes into view.
-    await page.locator(".demo-check").scrollIntoViewIfNeeded();
-    await waitText(page, "Needs retest");
+    await page.waitForFunction(() => document.querySelector(".hero-canvas") || document.querySelector(".hero-sketch"));
+    if (await page.locator(".how[data-static='false']").count()) {
+      // With WebGL the section is pinned and the phone turns: halfway through it, the second step is the active one.
+      await page.evaluate(() => {
+        const bounds = document.querySelector("#how").getBoundingClientRect();
+        window.scrollTo(0, bounds.top + window.scrollY + (bounds.height - window.innerHeight) * 0.5);
+      });
+      await page.waitForFunction(() => document.querySelector(".how-step[data-active='true'] strong")?.textContent === "Approve");
+    } else {
+      await page.getByRole("button", { name: "Approve this revision" }).click();
+      await waitText(page, "Approved. The builder sees it in the thread.");
+    }
+    await page.getByText("GitHub issues").first().scrollIntoViewIfNeeded();
     await shot(page, "landing-desktop");
-    await page.getByRole("link", { name: "Start a brief" }).first().click();
+    await page.getByRole("link", { name: "Start a brief" }).last().click();
     await page.waitForURL(/\/app(\/|\?|$)/);
     await page.context().close();
   });
 
-  await step("landing: with reduced motion a phone gets the finished brief as text and no scene", async () => {
+  await step("landing: with reduced motion a phone gets the three steps as plain frames and no phone scene", async () => {
     const context = await browser.newContext({ viewport: phone, baseURL: APP, reducedMotion: "reduce" });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     await page.goto("/");
-    await waitText(page, "Approved by the client");
+    await page.getByRole("heading", { name: "Agree on the work before you build it." }).waitFor();
+    await page.getByRole("button", { name: "Approve this revision" }).click();
+    await waitText(page, "Approved. The builder sees it in the thread.");
+    await page.locator(".demo-check").scrollIntoViewIfNeeded();
     await waitText(page, "Needs retest");
-    expect((await page.locator(".lp-canvas").count()) === 0, "No scene should load under reduced motion");
+    expect((await page.locator(".phone-canvas").count()) === 0, "No phone scene should load under reduced motion");
     await shot(page, "landing-phone-static");
     await context.close();
   });

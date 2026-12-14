@@ -99,8 +99,9 @@ Features marked **New** were added after Round 2. [ROUND3.md](ROUND3.md) describ
 
 ## Landing page
 
-- A client's words drift as slips of paper and, as the page scrolls, settle onto one agreed brief (WebGL, loaded on demand). Without WebGL or with reduced motion the finished brief is shown as text.
-- The three steps, Brief, Approve and Verify, are shown with frames taken from the product: the drafted brief, the phone decision sheet and an acceptance check that turns to Needs retest.
+- A copper thread winds itself into a ball while the page loads and, as the visitor scrolls, unwinds into one straight line: one thread from the first message to the last check (WebGL, loaded on demand). Without WebGL it is drawn flat; with reduced motion the finished ball is drawn once.
+- "How it works" pins while a 3D phone shows the client's side of each step: the chat with the brief link, the scope change to approve, the approval and the check that went back to Needs retest. Without WebGL or with reduced motion the same steps are plain frames: the drafted brief, the decision sheet and the acceptance check.
+- A band of things clients say, the features with a preview that follows the pointer, and a footer with a switch that turns motion off or on for the page.
 
 ## Quality
 

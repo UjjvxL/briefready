@@ -29,7 +29,9 @@ Browser (Next.js client components)
 
 | Path | Responsibility |
 | --- | --- |
-| `app/landing.tsx`, `app/paper-scene.ts`, `app/landing-steps.tsx` | Landing page: the paper scene (three.js, loaded on demand, text fallback), the three product frames, smooth scrolling |
+| `app/landing.tsx`, `app/landing.css`, `app/landing-fx.tsx`, `app/landing-copy.ts` | Landing page: layout, scroll-driven motion (GSAP ScrollTrigger, Lenis), split headings, the pointer, feature previews and copy |
+| `app/thread-scene.ts`, `app/thread-math.ts` | Hero scene (three.js, loaded on demand): a copper thread that winds into a ball and unwinds into a line as the page scrolls; drawn flat without WebGL |
+| `app/phone-scene.ts`, `app/phone-screens.ts`, `app/landing-steps.tsx` | "How it works": a 3D phone showing the client's screens as the section scrolls, with the same three steps as plain HTML frames without WebGL or motion |
 | `app/workspace.tsx`, `lib/local-draft.ts`, `lib/domain.ts` | Draft Studio, Launch Rehearsal, reply review, handoff |
 | `app/threads/inbox.tsx` | Topic list, conversation, composer, polling, acting role in practice topics |
 | `app/threads/coordination.tsx` | Scope & delivery panel: next step, Scope, Checks and GitHub tabs, proposal form |

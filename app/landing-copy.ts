@@ -1,42 +1,44 @@
-// Words used by the landing page's hero scene and its static fallback. Kept apart from the scene so the
-// page can show the brief without loading the 3D code.
+// Words used on the landing page, kept apart from the layout.
 
-/** Fragments of a client's messages. They drift as paper slips before settling into the brief. */
+/** Things clients actually say. They run across the page in the marquee. */
 export const phrases = [
-  "add online booking",
-  "by 11 December",
+  "can we launch Friday?",
   "same as our old site?",
   "deposit ₹500",
-  "Razorpay is fine",
-  "mobile first",
-  "can we launch Friday?",
-  "link or a form?",
-  "also confirmation emails",
-  "maybe payments later",
-  "keep it simple",
-  "send me a preview",
-  "logo in the header",
   "one more thing…",
+  "Razorpay is fine",
   "what about Hindi?",
-  "a Book now button",
   "no extra cost, right?",
-  "open slots only",
-  "call me after 6",
   "WhatsApp me the link",
+  "keep it simple",
   "by end of month?",
+  "mobile first",
   "approved!",
 ];
 
-/** The brief those words become. */
-export const brief = {
-  label: "Project brief",
-  title: "Booking page launch",
-  agreed: "Agreed with the client on 4 December",
-  rows: [
-    ["Deliverable", "Booking page with a Book now button"],
-    ["Deadline", "11 December"],
-    ["Open question", "Link to the old booking page, or book on the new site?"],
-    ["Acceptance check", "On a phone, book a test slot and see the ₹500 deposit charged"],
-  ] as const,
-  stamp: "Approved by the client",
-};
+/** The three steps, told from the client's side as the phone shows them. */
+export const steps = [
+  {
+    title: "Brief",
+    text: "Your client writes the way they always do. You paste the messages in and send back one clear brief.",
+  },
+  {
+    title: "Approve",
+    text: "They open it on their phone and approve the scope, or ask for changes. No app and no account.",
+  },
+  {
+    title: "Verify",
+    text: "Every deliverable has a check they can run. When the scope changes, its result goes back to Needs retest.",
+  },
+];
+
+export type FeatureKey = "share" | "github" | "hindi" | "studio" | "private" | "practice";
+
+export const features: { key: FeatureKey; title: string; text: string }[] = [
+  { key: "share", title: "WhatsApp and Instagram", text: "Send a brief or a scope change as a message. It opens on any phone." },
+  { key: "github", title: "GitHub issues", text: "Approved scope becomes an issue in your repository, with its acceptance check." },
+  { key: "hindi", title: "English and हिन्दी", text: "Dictate the client’s message in either language and draft from it." },
+  { key: "studio", title: "No sign-up to draft", text: "The studio needs no account. Drafts stay in your browser tab." },
+  { key: "private", title: "Private threads", text: "A shared thread is visible only to the people in it." },
+  { key: "practice", title: "Practice first", text: "Walk through the finished booking example before you send anything real." },
+];
