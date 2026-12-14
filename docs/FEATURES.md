@@ -31,6 +31,8 @@ Features marked **New** were added after Round 2. [ROUND3.md](ROUND3.md) describ
 
 - Private topics between two people: the owner and one invited Google account. Postgres row-level security enforces this.
 - **New: practice topics.** One account plays both roles, and an **Acting as** switch changes between Client and Builder. Judges and first-time users can try the whole flow alone.
+- **New: chat-style conversation.** Only the messages scroll and the message box stays in view. New messages scroll into view while you are at the bottom; if you have scrolled up, a **new messages** button appears instead.
+- Scope decisions, GitHub issues, preview links and check results appear as short activity lines, with day markers between days.
 - Request, Reply and Update messages, with a 16,000-character limit and a ⌘/Ctrl + Enter shortcut.
 - Up to five attachments per message (files up to 6 MB, or links), stored in private Supabase Storage.
 - Dictation in the composer.

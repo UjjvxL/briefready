@@ -1,13 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Glyph } from "../workbench";
 import { attachmentAccept, downloadMaterial, formatFileSize, maxAttachments, webLink, type PendingMaterial, type PostedMaterial } from "../../lib/thread-attachments";
 
-export function AttachmentPicker({ items, busy, onFiles, onChange }: {
+export function AttachmentPicker({ items, busy, onFiles, onChange, children }: {
   items: PendingMaterial[];
   busy: boolean;
   onFiles: (files: FileList) => void;
   onChange: (items: PendingMaterial[]) => void;
+  /** Composer controls to show beside the file and link buttons. With them, the buttons form a toolbar under the link field. */
+  children?: ReactNode;
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const linkButton = useRef<HTMLButtonElement>(null);
@@ -34,8 +36,8 @@ export function AttachmentPicker({ items, busy, onFiles, onChange }: {
     linkButton.current?.focus();
   }
 
-  return <div className="thread-materials">
-    {!!items.length && <ul className="pending-materials" aria-label="Attachments ready to send">
+  const toolbar = children !== undefined;
+  const list = !!items.length && <ul className="pending-materials" aria-label="Attachments ready to send">
       {items.map((item, index) => {
         const name = item.kind === "file" ? item.file.name : item.url;
         return <li key={index}>
@@ -45,23 +47,24 @@ export function AttachmentPicker({ items, busy, onFiles, onChange }: {
             onClick={() => onChange(items.filter((_, position) => position !== index))}>×</button>
         </li>;
       })}
-    </ul>}
-    <div className="material-actions">
+    </ul>;
+  const actions = <div className="material-actions">
       <input ref={picker} type="file" hidden aria-label="Choose attachment files" accept={attachmentAccept}
         multiple disabled={busy || full} onChange={event => {
           if (event.currentTarget.files) onFiles(event.currentTarget.files);
           event.currentTarget.value = "";
         }} />
       <button type="button" disabled={busy || full} className="button-icon" onClick={() => picker.current?.click()}>
-        <Glyph name="clip" size={16}/> Add files
+        <Glyph name="clip" size={16}/> <span>Add files</span>
       </button>
       <button type="button" ref={linkButton} disabled={busy || full} className="button-icon" aria-expanded={addingLink}
         onClick={() => { setAddingLink(!addingLink); setError(""); }}>
-        <Glyph name="link" size={16}/> Add link
+        <Glyph name="link" size={16}/> <span>Add link</span>
       </button>
-      <small>{items.length} / {maxAttachments} · up to 6 MB per file</small>
-    </div>
-    {addingLink && !full && <div className="material-link">
+      {(!toolbar || !!items.length) && <small>{items.length} / {maxAttachments} · up to 6 MB per file</small>}
+      {children}
+    </div>;
+  const linkRow = addingLink && !full && <div className="material-link">
       <label>Link address<input type="url" autoComplete="url" spellCheck={false} name="attachment-url"
         placeholder="https://…" value={url} disabled={busy} aria-invalid={Boolean(error)}
         onChange={event => { setUrl(event.target.value); setError(""); }}
@@ -72,7 +75,11 @@ export function AttachmentPicker({ items, busy, onFiles, onChange }: {
         }} /></label>
       <button type="button" disabled={busy} onClick={addLink}>Attach link</button>
       {error && <small role="alert">{error}</small>}
-    </div>}
+    </div>;
+
+  return <div className="thread-materials" data-toolbar={toolbar}>
+    {list}
+    {toolbar ? <>{linkRow}{actions}</> : <>{actions}{linkRow}</>}
   </div>;
 }
 

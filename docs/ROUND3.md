@@ -70,11 +70,13 @@ The judge checks above need two people. **Practice topics** let one Google accou
 ### Usability
 
 - A **Scope & delivery** panel with three tabs (Scope, Checks, GitHub) and a "next step" banner. Attention badges and header chips show what needs action.
+- The conversation works like a chat app. The page stays still, only the messages scroll, and the message box is always in view. New messages scroll into view when you are at the bottom; if you have scrolled up, a **new messages** button takes you down instead. **Messages** and **Scope & delivery** switch in the same space.
+- A calmer thread: approvals, GitHub issues, previews and check results show as short activity lines under day markers. The header fits on two lines, the message type is a small menu, and on phones the composer tools are icons and Help moves into the topic header so the floating button never covers Send.
 - The decision page is built for phones, and the help button no longer covers its buttons.
 - The latest check result is always visible. The decision page shows **Compare** only when there is an earlier agreement.
 
 ### Testing and documentation
 
-- 11 new database tests on real Postgres, 7 GitHub tests, and a Hindi drafting test. With the existing tests, that makes 29 passing.
+- 11 new database tests on real Postgres, 7 GitHub tests, a Hindi drafting test and 2 tests for the conversation's activity lines. With the existing tests, that makes 31 passing.
 - 16 end-to-end journeys in Chrome against a local Supabase stack with a mock GitHub, runnable with `npm run test:e2e`. [TESTING.md](TESTING.md) lists the problems they found and how each was fixed.
 - The README gives step-by-step setup (local and production), GitHub OAuth setup, and test commands. New documents: [FEATURES.md](FEATURES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md).

@@ -34,11 +34,15 @@ function SendIcon() {
   return <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5" /></svg>;
 }
 
+/** Event name a page dispatches on window to open Help without the floating launcher. */
+export const helpEvent = "briefready:help";
+
 export default function ProductHelp() {
   const pathname = usePathname();
   const studio = pathname === "/app" || pathname.startsWith("/app/");
   const dialog = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const questionInput = useRef<HTMLInputElement>(null);
   const inFlight = useRef<AbortController | null>(null);
@@ -66,6 +70,7 @@ export default function ProductHelp() {
 
   function show() {
     if (!dialog.current || dialog.current.open) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.current.showModal();
     setOpen(true);
   }
@@ -73,8 +78,16 @@ export default function ProductHelp() {
   function hide(restoreFocus = true) {
     dialog.current?.close();
     setOpen(false);
-    if (restoreFocus) launcher.current?.focus();
+    // Pages can hide the floating launcher (the phone conversation view does); return focus to what opened Help.
+    if (restoreFocus) (launcher.current?.checkVisibility?.() === false ? opener.current : launcher.current)?.focus();
   }
+
+  // Lets a page open Help from its own button: window.dispatchEvent(new Event(helpEvent)).
+  useEffect(() => {
+    const open = () => show();
+    window.addEventListener(helpEvent, open);
+    return () => window.removeEventListener(helpEvent, open);
+  }, []);
 
   function clear() {
     inFlight.current?.abort();

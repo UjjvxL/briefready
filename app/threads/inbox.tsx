@@ -1,7 +1,7 @@
 "use client";
 
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { restoreWorkspace } from "../../lib/session";
 import { briefSections, exportBrief } from "../../lib/domain";
@@ -16,6 +16,8 @@ import { useGitHubStatus } from "./github";
 import { readCapture, removeCapture } from "../../lib/capture";
 import ThreadFolio from "../thread-folio";
 import Dictate from "./dictate";
+import { activityFor } from "../../lib/thread-events";
+import { helpEvent } from "../product-help/assistant";
 import "./threads.css";
 import "./attachments.css";
 import "./coordination.css";
@@ -62,6 +64,18 @@ function NextStep({ yours, role, reason }: { yours: boolean; role: ThreadRole; r
   );
 }
 
+const dayKey = (iso: string) => new Date(iso).toDateString();
+function dayLabel(iso: string) {
+  const day = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (day.toDateString() === today.toDateString()) return "Today";
+  if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return day.toLocaleDateString(undefined, { day: "numeric", month: "long", ...(day.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) });
+}
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const fullTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 function readActing(topic: string): ThreadRole | null {
   try {
     const value = sessionStorage.getItem(actingKey(topic));
@@ -90,8 +104,12 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
   const readingHeading = useRef<HTMLHeadingElement>(null);
   const queueHeading = useRef<HTMLHeadingElement>(null);
   const userNavigated = useRef(false);
-  const timeline = useRef<HTMLOListElement>(null);
+  const timeline = useRef<HTMLOListElement | null>(null);
+  // Chat-style scrolling: stay on the newest message unless the reader has scrolled up to read older ones.
   const followLatest = useRef(true);
+  const seenCount = useRef(0);
+  const freshAfter = useRef<number | null>(null);
+  const [unseen, setUnseen] = useState(0);
   const sending = useRef(false);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -106,7 +124,7 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
     [title, setTitle] = useState(""),
     [practiceNew, setPracticeNew] = useState(false);
   const [body, setBody] = useState(""),
-    [kind, setKind] = useState("Request"),
+    [kind, setKind] = useState("Reply"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [connection, setConnection] = useState(""),
@@ -201,7 +219,7 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
         setTopics(data ?? []);
         setLoaded(true);
         if (id && !data.some((topic) => topic.id === id)) {
-          setNotice("This topic is unavailable for " + session.user.email + ". Sign in with the Google account that was invited.");
+          setError("This topic is unavailable for " + session.user.email + ". Sign in with the Google account that was invited.");
           pick("");
           setMode("list");
           return;
@@ -219,7 +237,11 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
             cursor = batch[batch.length - 1].id;
           }
           loadedTopic.current = id;
-          if (fresh) setEntries(batch);
+          if (fresh) {
+            setEntries(batch);
+            // The first message in a topic is usually a request; later ones are usually replies.
+            if (!batch.length) setKind("Request");
+          }
           else if (batch.length) setEntries((old) => [...old, ...batch.filter((entry) => !old.some((item) => item.id === entry.id))]);
           setHistoryReady(true);
         }
@@ -280,7 +302,7 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
     requestAnimationFrame(() => {
       const message = document.getElementById("thread-message-" + entry);
       if (!message) return setNotice("This message is still loading.");
-      message.scrollIntoView({ block: "nearest" });
+      message.scrollIntoView({ block: "center" });
       message.focus({ preventScroll: true });
     });
   }
@@ -289,10 +311,49 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
     const heading = mode === "list" ? queueHeading.current : readingHeading.current;
     heading?.focus({ preventScroll: true });
   }, [mode, id]);
+  // Confirmations such as “Link copied.” fade after a few seconds.
   useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 7000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // Like a chat app: a new message pulls the conversation down while the reader is at the bottom.
+  // If they have scrolled up to read, the conversation stays put and the new messages are counted instead.
+  const toLatest = useCallback(() => {
+    followLatest.current = true;
+    setUnseen(0);
     const list = timeline.current;
-    if (list && followLatest.current) list.scrollTop = list.scrollHeight;
-  }, [entries.length, id]);
+    if (list) list.scrollTop = list.scrollHeight;
+  }, []);
+  useLayoutEffect(() => {
+    const added = entries.length - seenCount.current;
+    seenCount.current = entries.length;
+    if (!entries.length) {
+      freshAfter.current = null;
+      return;
+    }
+    // Messages already there when a topic opens appear at once; later ones animate in.
+    if (freshAfter.current === null) freshAfter.current = entries[entries.length - 1].id;
+    const list = timeline.current;
+    if (followLatest.current) {
+      if (list) list.scrollTop = list.scrollHeight;
+      setUnseen(0);
+    } else if (added > 0) setUnseen((count) => count + added);
+  }, [entries, id]);
+  // Stay on the newest message when the list changes size: the composer grows, the keyboard opens, the window resizes.
+  const attachTimeline = useCallback((list: HTMLOListElement | null) => {
+    timeline.current = list;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (followLatest.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => {
+      observer.disconnect();
+      timeline.current = null;
+    };
+  }, []);
   const canSend = Boolean((body.trim() || materials.length) && body.length <= 16000);
 
   function addFiles(files: FileList) {
@@ -320,6 +381,7 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
       return;
     if (value === id && nextMode === mode) return;
     followLatest.current = true;
+    setUnseen(0);
     userNavigated.current = true;
     loadedTopic.current = "";
     setMode(nextMode);
@@ -410,6 +472,16 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
   const filters = ["All", "Your turn", "Open", "Closed"] as const;
   const kinds = ["Request", "Reply", "Update"];
   const delivery = checkSummary(checks);
+  // On phones, “Use in scope review” shows on the other participant’s newest message (and on any message tapped).
+  let latestTheirs: number | null = null;
+  for (let index = entries.length - 1; current && myRole && index >= 0; index -= 1) {
+    const entry = entries[index];
+    const theirs = current.practice ? authorRole(current, entry) !== myRole : entry.author_id !== session.user.id;
+    if (theirs && !activityFor(entry.kind, entry.body)) {
+      latestTheirs = entry.id;
+      break;
+    }
+  }
   const roles: ThreadRole[] = ["Client", "Builder"];
   return (
     <section className="inbox" data-mode={mode}>
@@ -477,7 +549,7 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
           {stateText && <p className="queue-note" role="status">{stateText}</p>}
         </aside>
         <article className="reading-pane">
-          {mode !== "list" && (
+          {mode === "new" && (
             <button className="queue-back button-icon" type="button" disabled={busy} onClick={() => select("", "list")}>
               <Glyph name="back" />
               Inbox
@@ -536,22 +608,36 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
           ) : mode === "read" && current && myRole ? (
             <>
               <header className="reading-head">
-                <div className="reading-badges">
-                  <div className="thread-state" data-closed={!!current.closed_at}>
-                    <i aria-hidden="true" />
-                    {current.closed_at ? "Closed topic" : "Open topic"}
-                  </div>
-                  {current.practice && <span className="practice-badge">Practice</span>}
+                <div className="reading-title">
+                  <button className="queue-back button-icon" type="button" disabled={busy} onClick={() => select("", "list")}>
+                    <Glyph name="back" />
+                    <span className="thread-sr">Inbox</span>
+                  </button>
+                  <h2 ref={readingHeading} tabIndex={-1}>{current.title}</h2>
                 </div>
-                <h2 ref={readingHeading} tabIndex={-1}>{current.title}</h2>
-                <div className="reader-tools">
-                  <span className="reader-peer">
-                    <span className="peer-mark" aria-hidden="true">
-                      {current.practice ? myRole[0] : (current.owner_id === session.user.id ? current.peer_email : "S")[0].toUpperCase()}
-                    </span>
-                    {current.practice ? "Only you · " + "you are the " + myRole.toLowerCase()
-                      : (current.owner_id === session.user.id ? current.peer_email : "Shared with you") + " · you are the " + myRole.toLowerCase()}
+                <div className="reader-meta">
+                  <span className="thread-state" data-closed={!!current.closed_at}>
+                    <i aria-hidden="true" />
+                    {current.closed_at ? "Closed" : "Open"}
                   </span>
+                  {current.practice && <span className="practice-badge">Practice</span>}
+                  <span className="reader-peer">
+                    {current.practice ? "Only you" : current.owner_id === session.user.id ? "With " + current.peer_email : "Shared with you"}
+                  </span>
+                  {!current.practice && <span className="reader-role">You’re the {myRole.toLowerCase()}</span>}
+                  {current.practice && !current.closed_at && (
+                    <div className="acting-as" title="Switch roles to approve your own proposals, record results and see each side’s view.">
+                      <span id="acting-label">Acting as</span>
+                      <div className="segmented" role="group" aria-labelledby="acting-label"
+                        style={{ "--count": 2, "--index": roles.indexOf(myRole) } as CSSProperties}>
+                        {roles.map((value) => (
+                          <button key={value} type="button" aria-pressed={myRole === value} disabled={busy} onClick={() => chooseActing(value)}>{value}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="reader-tools">
                   <button type="button" className="button-icon quiet" onClick={copyLink}>
                     <Glyph name="link" size={15} />
                     Copy topic link
@@ -564,27 +650,22 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
                       Close topic
                     </button>
                   )}
+                  <button type="button" className="quiet reader-help" onClick={() => window.dispatchEvent(new Event(helpEvent))}>Help</button>
                 </div>
-                {current.practice && !current.closed_at && (
-                  <div className="acting-as">
-                    <span id="acting-label">Acting as</span>
-                    <div className="segmented" role="group" aria-labelledby="acting-label"
-                      style={{ "--count": 2, "--index": roles.indexOf(myRole) } as CSSProperties}>
-                      {roles.map((value) => (
-                        <button key={value} type="button" aria-pressed={myRole === value} disabled={busy} onClick={() => chooseActing(value)}>{value}</button>
-                      ))}
-                    </div>
-                    <small>Switch roles to approve your own proposals, record results and see each side’s view.</small>
-                  </div>
-                )}
               </header>
               <div className="reader-scope-bar">
-                <button type="button" className="scope-toggle" aria-expanded={scopeOpen}
-                  onClick={() => { setScopeSource(null); setScopeOpen(!scopeOpen); }}>
-                  <Glyph name="stack" size={15} />
-                  Scope &amp; delivery
-                  <svg className="scope-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                </button>
+                <div className="segmented view-switch" role="group" aria-label="Topic view"
+                  style={{ "--count": 2, "--index": scopeOpen ? 1 : 0 } as CSSProperties}>
+                  <button type="button" className="button-icon" aria-pressed={!scopeOpen} onClick={() => setScopeOpen(false)}>
+                    <Glyph name="chat" size={15} />
+                    Messages
+                  </button>
+                  <button type="button" className="button-icon scope-toggle" aria-expanded={scopeOpen}
+                    onClick={() => { setScopeSource(null); setScopeOpen(!scopeOpen); }}>
+                    <Glyph name="stack" size={15} />
+                    Scope &amp; delivery
+                  </button>
+                </div>
                 {!current.closed_at && current.waiting_role && (
                   <NextStep yours={yourTurn(current)} role={current.waiting_role} reason={current.waiting_reason} />
                 )}
@@ -594,58 +675,97 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
                   onClick={() => { setScopeOpen(true); setTab("checks"); }}>{delivery.failing} {delivery.failing === 1 ? "check" : "checks"} failing</button>}
                 {delivery.total > 0 && delivery.passed === delivery.total && <span className="delivery-chip" data-tone="ok">All checks passed</span>}
               </div>
-              {scopeOpen && <>
-                {scopeError && <p role="status" className="material-error">{scopeError}</p>}
-                <Coordination key={id + ":" + (scopeSource?.id ?? "")} db={db} topic={id} title={current.title} user={session.user.id}
-                  owner={current.owner_id} ownerRole={current.owner_role} role={myRole} practice={Boolean(current.practice)}
-                  closed={Boolean(current.closed_at)} waiting={current.waiting_role ?? null} reason={current.waiting_reason ?? null}
-                  githubRepo={current.github_repo ?? null} versions={scopeHistory} checks={checks} results={results} entries={entries}
-                  loading={!scopeReady} handoff={handoff} handoffCheck={handoffCheck} source={scopeSource}
-                  tab={tab} setTab={setTab} github={github} reloadGitHub={reloadGitHub}
-                  refresh={() => refresh((n) => n + 1)} viewMessage={(entry) => { setScopeOpen(false); showMessage(entry); }} />
-              </>}
-              <ol className="event-timeline" ref={timeline} tabIndex={entries.length ? 0 : undefined} aria-label="Conversation history"
-                onScroll={(event) => {
-                  const list = event.currentTarget;
-                  followLatest.current = list.scrollHeight - list.scrollTop - list.clientHeight < 36;
-                }}>
-                {entries.map((message) => {
-                  const author = authorRole(current, message);
-                  const mine = current.practice ? author === myRole : message.author_id === session.user.id;
-                  return (
-                    <li key={message.id} id={"thread-message-" + message.id} tabIndex={-1} data-mine={mine}>
-                      <span className="author-mark" aria-hidden="true">{author[0]}</span>
-                      <div className="message-body">
-                        <div className="message-meta">
-                          <strong>{author}{mine ? " (you)" : ""}</strong>
-                          <span className="kind-chip" data-kind={message.kind}>{message.kind}</span>
-                          <time dateTime={message.created_at}>
-                            {new Date(message.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                          </time>
-                          {!current.closed_at && <button className="scope-from-message" type="button" onClick={() => {
-                            setScopeSource(message); setTab("scope"); setScopeOpen(true);
-                            requestAnimationFrame(() => document.querySelector<HTMLElement>(".coordination")?.scrollIntoView({ block: "nearest" }));
-                          }}>Use in scope review</button>}
-                        </div>
-                        {(message.body || !!message.attachments?.length) && (
-                          <div className="bubble">
-                            {message.body && <p>{message.body}</p>}
+              <div className="reader-body">
+                {scopeOpen && (
+                  <div className="scope-sheet">
+                    {scopeError && <p role="status" className="material-error">{scopeError}</p>}
+                    <Coordination key={id + ":" + (scopeSource?.id ?? "")} db={db} topic={id} title={current.title} user={session.user.id}
+                      owner={current.owner_id} ownerRole={current.owner_role} role={myRole} practice={Boolean(current.practice)}
+                      closed={Boolean(current.closed_at)} waiting={current.waiting_role ?? null} reason={current.waiting_reason ?? null}
+                      githubRepo={current.github_repo ?? null} versions={scopeHistory} checks={checks} results={results} entries={entries}
+                      loading={!scopeReady} handoff={handoff} handoffCheck={handoffCheck} source={scopeSource}
+                      tab={tab} setTab={setTab} github={github} reloadGitHub={reloadGitHub}
+                      refresh={() => refresh((n) => n + 1)} viewMessage={(entry) => { setScopeOpen(false); showMessage(entry); }} />
+                  </div>
+                )}
+                <div className="timeline-frame" inert={scopeOpen} aria-hidden={scopeOpen || undefined}>
+                  <ol className="event-timeline" ref={attachTimeline} tabIndex={entries.length ? 0 : undefined} aria-label="Conversation history"
+                    onScroll={(event) => {
+                      const list = event.currentTarget;
+                      followLatest.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+                      if (followLatest.current) setUnseen(0);
+                    }}>
+                    {entries.map((message, index) => {
+                      const author = authorRole(current, message);
+                      const mine = current.practice ? author === myRole : message.author_id === session.user.id;
+                      const fresh = freshAfter.current !== null && message.id > freshAfter.current;
+                      const newDay = index === 0 || dayKey(entries[index - 1].created_at) !== dayKey(message.created_at);
+                      const activity = activityFor(message.kind, message.body);
+                      const divider = newDay && <li className="day-divider" aria-hidden="true"><span>{dayLabel(message.created_at)}</span></li>;
+                      if (activity) return (
+                        <Fragment key={message.id}>
+                          {divider}
+                          <li id={"thread-message-" + message.id} tabIndex={-1} className="activity" data-tone={activity.tone} data-fresh={fresh}>
+                            <div className="activity-line">
+                              <span className="activity-icon" aria-hidden="true"><Glyph name={activity.icon} size={14} /></span>
+                              <p>
+                                {!activity.standalone && <strong>{mine ? "You" : author} </strong>}
+                                {activity.action}
+                                {activity.detail && <>
+                                  {": "}
+                                  {activity.href
+                                    ? <a href={activity.href} target="_blank" rel="noopener noreferrer">{activity.detail}</a>
+                                    : <span className="activity-detail">{activity.detail}</span>}
+                                </>}
+                              </p>
+                              <time dateTime={message.created_at} title={fullTime(message.created_at)}>{clock(message.created_at)}</time>
+                            </div>
                             {!!message.attachments?.length && <PostedAttachments db={db} items={message.attachments} />}
-                          </div>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-              {!entries.length && (
-                <p className="first-message">
-                  {current.closed_at ? "This topic is closed." : !historyReady ? "Loading conversation…"
-                    : current.practice ? "Send a first request as the client, then switch to builder to reply."
-                      : "The conversation starts here. Send the first request below."}
-                </p>
-              )}
-              {!current.closed_at && (
+                          </li>
+                        </Fragment>
+                      );
+                      return (
+                        <Fragment key={message.id}>
+                          {divider}
+                          <li id={"thread-message-" + message.id} tabIndex={-1} data-mine={mine} data-fresh={fresh} data-latest-theirs={message.id === latestTheirs || undefined}>
+                            <span className="author-mark" aria-hidden="true">{author[0]}</span>
+                            <div className="message-body">
+                              <div className="message-meta">
+                                <strong>{mine ? "You" : author}</strong>
+                                {message.kind !== "Reply" && <span className="kind-chip" data-kind={message.kind}>{message.kind}</span>}
+                                <time dateTime={message.created_at} title={fullTime(message.created_at)}>{clock(message.created_at)}</time>
+                                {!current.closed_at && <button className="scope-from-message" type="button" onClick={() => {
+                                  setScopeSource(message); setTab("scope"); setScopeOpen(true);
+                                }}>Use in scope review</button>}
+                              </div>
+                              {(message.body || !!message.attachments?.length) && (
+                                <div className="bubble">
+                                  {message.body && <p>{message.body}</p>}
+                                  {!!message.attachments?.length && <PostedAttachments db={db} items={message.attachments} />}
+                                </div>
+                              )}
+                            </div>
+                          </li>
+                        </Fragment>
+                      );
+                    })}
+                  </ol>
+                  {!entries.length && (
+                    <p className="first-message">
+                      {current.closed_at ? "This topic is closed." : !historyReady ? "Loading conversation…"
+                        : current.practice ? "Send a first request as the client, then switch to builder to reply."
+                          : "The conversation starts here. Send the first request below."}
+                    </p>
+                  )}
+                  {unseen > 0 && !scopeOpen && (
+                    <button type="button" className="jump-latest" onClick={toLatest}>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
+                      {unseen === 1 ? "1 new message" : unseen + " new messages"}
+                    </button>
+                  )}
+                </div>
+              </div>
+              {!current.closed_at && !scopeOpen && (
                 <form className="thread-composer" noValidate data-dragging={dragging}
                   onDragEnter={(event) => {
                     if (!Array.from(event.dataTransfer.types).includes("Files")) return;
@@ -667,22 +787,13 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
                     addFiles(event.dataTransfer.files);
                   }}
                   onSubmit={(e) => { e.preventDefault(); void act("Send"); }}>
-                  <div className="composer-top">
-                    <div className="segmented compose-types" role="group" aria-label="Message type"
-                      style={{ "--count": kinds.length, "--index": Math.max(0, kinds.indexOf(kind)) } as CSSProperties}>
-                      {kinds.map((item) => (
-                        <button type="button" disabled={busy} key={item} aria-pressed={kind === item} onClick={() => setKind(item)}>{item}</button>
-                      ))}
-                    </div>
-                    {current.practice && <span className="composer-as">Sending as {myRole.toLowerCase()}</span>}
-                    {handoff && (
-                      <button className="insert-handoff quiet button-icon" type="button" disabled={busy || !!body.trim()}
-                        onClick={() => { setBody(handoff); setKind("Update"); }}>
-                        <Glyph name="file" size={15} />
-                        Insert handoff for review
-                      </button>
-                    )}
-                  </div>
+                  {handoff && (
+                    <button className="insert-handoff quiet button-icon" type="button" disabled={busy || !!body.trim()}
+                      onClick={() => { setBody(handoff); setKind("Update"); }}>
+                      <Glyph name="file" size={15} />
+                      Insert handoff for review
+                    </button>
+                  )}
                   {capture && <div className="capture-insert">
                     <button type="button" disabled={busy || (body ? body.length + capture.length + 2 : capture.length) > 16000} onClick={() => {
                       setBody(body ? body + "\n\n" + capture : capture); setCapture(""); removeCapture();
@@ -690,36 +801,45 @@ export default function Inbox({ db, session }: { db: SupabaseClient; session: Se
                     }}>Insert captured text</button>
                     <button type="button" disabled={busy} onClick={() => { setCapture(""); removeCapture(); }}>Discard capture</button>
                   </div>}
-                  <textarea
-                    onKeyDown={(event) => {
-                      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.nativeEvent.isComposing && canSend && !busy) {
-                        event.preventDefault();
-                        event.currentTarget.form?.requestSubmit();
-                      }
-                    }}
-                    aria-label="Your message"
-                    name="message"
-                    placeholder={kind === "Reply" ? "Write a reply…" : kind === "Update" ? "Share what changed…" : "What do you need?"}
-                    maxLength={16000}
-                    disabled={busy}
-                    onPaste={(event) => { if (event.clipboardData.files.length) addFiles(event.clipboardData.files); }}
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                  />
-                  {body.length > 16000 && <small>Shorten this message to 16,000 characters before sending.</small>}
-                  <AttachmentPicker key={id} items={materials} busy={busy} onFiles={addFiles}
-                    onChange={(items) => { setMaterials(items); setAttachmentIssue(""); }} />
-                  {attachmentIssue && <p className="material-error" role="alert">{attachmentIssue}</p>}
-                  {error && <p className="material-error" role="alert">{error}</p>}
-                  <div className="composer-footer">
-                    <Dictate key={id} disabled={busy}
-                      append={(s) => !sending.current && setBody((v) => (v + " " + s).trim().slice(0, 16000))} />
-                    <span className="send-hint" aria-hidden="true"><kbd>{modifier}</kbd><kbd>Enter</kbd></span>
+                  <div className="composer-input">
+                    <textarea
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.nativeEvent.isComposing && canSend && !busy) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      aria-label="Your message"
+                      name="message"
+                      rows={1}
+                      placeholder={kind === "Reply" ? "Write a reply…" : kind === "Update" ? "Share what changed…" : "What do you need?"}
+                      maxLength={16000}
+                      disabled={busy}
+                      onPaste={(event) => { if (event.clipboardData.files.length) addFiles(event.clipboardData.files); }}
+                      value={body}
+                      onChange={(e) => setBody(e.target.value)}
+                    />
                     <button className="primary button-icon send-button" disabled={busy || !canSend}>
-                      {busy ? "Sending…" : "Send message"}
-                      <Glyph name="send" size={15} />
+                      <span>{busy ? "Sending…" : "Send message"}</span>
+                      <Glyph name="send" size={16} />
                     </button>
                   </div>
+                  {body.length > 16000 && <small>Shorten this message to 16,000 characters before sending.</small>}
+                  <AttachmentPicker key={id} items={materials} busy={busy} onFiles={addFiles}
+                    onChange={(items) => { setMaterials(items); setAttachmentIssue(""); }}>
+                    <Dictate key={id} disabled={busy}
+                      append={(s) => !sending.current && setBody((v) => (v + " " + s).trim().slice(0, 16000))} />
+                    <label className="kind-picker" title="Message type">
+                      <span className="thread-sr">Message type</span>
+                      <select name="message-type" value={kind} disabled={busy} onChange={(e) => setKind(e.target.value)}>
+                        {kinds.map((item) => <option key={item} value={item}>{item}</option>)}
+                      </select>
+                    </label>
+                    {current.practice && <span className="composer-as">Sending as {myRole.toLowerCase()}</span>}
+                    <span className="send-hint" aria-hidden="true"><kbd>{modifier}</kbd><kbd>Enter</kbd> to send</span>
+                  </AttachmentPicker>
+                  {attachmentIssue && <p className="material-error" role="alert">{attachmentIssue}</p>}
+                  {error && <p className="material-error" role="alert">{error}</p>}
                   <div className="drop-hint" aria-hidden="true">Drop files to attach</div>
                 </form>
               )}

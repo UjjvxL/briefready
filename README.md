@@ -71,7 +71,7 @@ Set `OPENAI_API_KEY` server-side and optionally `OPENAI_MODEL`. The public app d
 ## Test
 
 ```sh
-npm test            # 29 unit, route and database tests (database tests run real Postgres in-process)
+npm test            # 31 unit, route and database tests (database tests run real Postgres in-process)
 npm run typecheck
 npm run build
 npm run test:e2e    # 16 journeys in Chrome; needs Docker, Google Chrome and `npx supabase@3 start`
