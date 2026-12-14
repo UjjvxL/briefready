@@ -49,7 +49,12 @@ export function formatFileSize(bytes: number) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-export async function postMaterials(db: SupabaseClient, topic: string, actor: string, action: string, message: string, pending: PendingMaterial[]) {
+/**
+ * Upload pending files into the topic's private folder, then run the database call that references them.
+ * If anything fails, the uploads are removed so nothing is left orphaned.
+ */
+export async function withUploads(db: SupabaseClient, topic: string, actor: string, pending: PendingMaterial[],
+  send: (materials: PostedMaterial[]) => PromiseLike<{ error: { message: string } | null }>) {
   const storage = db.storage.from(bucket);
   const uploads: string[] = [];
   const materials: PostedMaterial[] = [];
@@ -65,12 +70,18 @@ export async function postMaterials(db: SupabaseClient, topic: string, actor: st
       if (error) throw new Error("Couldn’t upload " + material.file.name + ". " + error.message);
       materials.push({ kind: "file", path, name: material.file.name });
     }
-    const { error } = await db.rpc("post_topic_attachments", { topic, action, message, materials });
+    const { error } = await send(materials);
     if (error) throw new Error(error.message);
   } catch (error) {
     if (uploads.length) await storage.remove(uploads).catch(() => {});
     throw error;
   }
+}
+
+export function postMaterials(db: SupabaseClient, topic: string, actor: string, action: string, message: string,
+  pending: PendingMaterial[], asRole: string | null = null) {
+  return withUploads(db, topic, actor, pending, (materials) =>
+    db.rpc("post_topic_attachments", { topic, action, message, materials, as_role: asRole }));
 }
 
 export async function downloadMaterial(db: SupabaseClient, material: Extract<PostedMaterial, { kind: "file" }>) {

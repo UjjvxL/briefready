@@ -22,10 +22,12 @@ This comparison uses the products’ published workflows. It identifies a produc
 
 Shared Threads carries that handoff into a private conversation with files, scope revisions, and next steps. The Chrome extension and floating assistant support capture and quick help within the workflow.
 
-## Product roadmap
+## Delivered after Round 2
 
-1. **Share scope decisions from the apps clients use.** Share a specific revision through WhatsApp or Instagram and attach a GitHub issue or pull request as context.
-2. **Turn approved scope into a GitHub issue.** Give the builder a reviewable issue draft tied to the approved revision and its acceptance check.
-3. **Verify a working preview with the client.** Record the result of an acceptance check and flag it for retesting if the agreed scope changes.
+The three roadmap items from Round 2 are now part of the product:
 
-Pilot feedback from freelancers, builders, and clients will guide refinements across these workflows.
+1. **Share scope decisions from the apps clients use.** Share a specific revision through WhatsApp or Instagram, link a GitHub issue or pull request as context, and decide on a mobile page.
+2. **Turn approved scope into a GitHub issue.** The builder reviews an issue draft tied to the approved revision and its acceptance check. The link is saved and reused.
+3. **Verify a working preview with the client.** The client records the result of an acceptance check, and the check is flagged for a retest when the agreed scope changes.
+
+Practice topics let one person try the whole flow. [docs/ROUND3.md](docs/ROUND3.md) has the details, and [docs/ROADMAP.md](docs/ROADMAP.md) covers what comes next.

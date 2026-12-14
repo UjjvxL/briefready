@@ -1,0 +1,112 @@
+/* Mobile-first scope decision page opened from a shared link. Reads app/tokens.css. */
+.decision-main {
+  display: grid;
+  justify-items: center;
+  padding: clamp(1rem, 4vw, 3rem) clamp(0.75rem, 4vw, 2rem) 6rem;
+}
+.decision-sheet {
+  display: grid;
+  gap: 1.1rem;
+  width: min(100%, 40rem);
+  padding: clamp(1.2rem, 4vw, 2.2rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--paper-0);
+  box-shadow: var(--shadow-2);
+  overflow-wrap: anywhere;
+}
+.workbench .decision-sheet h1 { font-size: clamp(1.8rem, 6vw, 2.6rem); }
+.workbench .decision-sheet h2 { font-size: 0.95rem; }
+.decision-empty, .decision-gate { justify-items: start; }
+.decision-empty p, .decision-gate p { color: var(--ink-2); }
+.decision-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--copper-700);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.decision-status { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.decision-status .status-chip { font-size: 0.78rem; padding-block: 0.25rem; }
+.decision-byline { margin-top: -0.4rem; color: var(--ink-2); font-size: 0.86rem; }
+.decision-block {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-1);
+}
+.decision-baseline summary { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; min-height: 32px; cursor: pointer; list-style: none; }
+.decision-baseline summary::-webkit-details-marker { display: none; }
+.decision-baseline summary h2 { display: inline; }
+.decision-toggle-hint { color: var(--copper-600); font-size: 0.85rem; font-weight: 600; }
+.decision-toggle-hint::after { content: " ▾"; }
+.decision-baseline[open] .decision-toggle-hint::after { content: " ▴"; }
+.decision-first { margin: 0; padding-inline: 0.2rem; }
+.decision-baseline[open] summary { margin-bottom: 0.4rem; }
+.decision-quote {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 2px solid var(--copper-300);
+  background: var(--paper-0);
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+.decision-note {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--r-sm);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 0.88rem;
+}
+.decision-check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.86rem; }
+.decision-done {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-sm);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  font-weight: 650;
+}
+.decision-actions, .decision-waiting {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid var(--copper-200);
+  border-radius: var(--r-md);
+  background: var(--copper-100);
+}
+.decision-actions > button { width: 100%; min-height: 52px; font-size: 1rem; }
+.decision-waiting p { color: var(--ink-2); font-size: 0.88rem; }
+.decision-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--line);
+}
+.decision-page .acting-as { margin-top: 0; }
+
+/* Keep the decision within thumb reach on phones. */
+@media (max-width: 620px) {
+  .decision-main { padding-inline: 0.6rem; }
+  .decision-sheet { border-radius: var(--r-lg); }
+  .decision-actions {
+    position: sticky;
+    bottom: 0.6rem;
+    z-index: 5;
+    box-shadow: var(--shadow-3);
+  }
+}
+
+/* Lift the help button above the sticky decision buttons so it never covers "Request changes". */
+@media (max-width: 620px) {
+  body:has(.decision-actions) .product-help { --help-floor: calc(max(14px, env(safe-area-inset-bottom)) + 156px); }
+}

@@ -36,3 +36,22 @@ test("a new project's decision card compares both dependencies without inventing
   assert.match(exported, /Handoff check \(pending\)\nSubmit the form/);
   assert.match(exported, /Reviewed client reply\nUse the shared inbox/);
 });
+
+test("a Hindi request gets the same review: needs are confirmed, maybes and vague wording are questioned, dates count", () => {
+  const source = "हमें स्टूडियो के लिए एक बुकिंग पेज चाहिए। लॉन्च 20 दिसंबर को है। शायद बाद में पेमेंट जोड़ें। मोबाइल पर अच्छा दिखना चाहिए। अभी चैट नहीं चाहिए।";
+  const items = draftLocally(source);
+  assert.deepEqual(items.map((item) => [item.status, item.kind]), [
+    ["confirmed", "deliverable"],
+    ["unclear", "constraint"],
+    ["unclear", "decision"],
+    ["unclear", "decision"],
+    ["confirmed", "constraint"],
+  ], "No missing-deadline item: the Hindi date was recognised");
+  assert.equal(items[2].question, "Can you confirm whether this should be part of the first delivery?");
+  assert.equal(items[3].question, "What would an example of the result you want look like?");
+  assert(items.every((item) => item.quote !== null && source.includes(item.quote)));
+  // Hindi letters next to a cue don't count as the cue: "तकनीक" (technology) is not "तक" (by).
+  const [word, deadline] = draftLocally("तकनीक बढ़िया हो");
+  assert.equal(word.priority, "scope");
+  assert.equal(deadline.id, "local-deadline");
+});

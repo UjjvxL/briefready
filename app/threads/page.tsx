@@ -1,21 +1,14 @@
 "use client";
 
-import {
-  createClient,
-  type Session,
-  type SupabaseClient,
-} from "@supabase/supabase-js";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { Workbar, Glyph } from "../workbench";
 import ThreadPreview from "./thread-preview";
 import Inbox from "./inbox";
+import { browserClient, decisionReturn, returnKey, returnParams, signInWithGoogle, threadsConfigured } from "../../lib/supabase-browser";
 import "./threads.css";
 import "./attachments.css";
 import "./coordination.css";
-
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const returnKey = "briefready-google-return";
 
 export default function Threads() {
   const [db, setDb] = useState<SupabaseClient | null>(null);
@@ -25,7 +18,8 @@ export default function Threads() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!url || !key) return;
+    const client = browserClient();
+    if (!client) return;
     const callback = new URL(location.href);
     const failure =
       callback.searchParams.has("error") ||
@@ -36,7 +30,7 @@ export default function Threads() {
           sessionStorage.getItem(returnKey) ?? "",
         );
         sessionStorage.removeItem(returnKey);
-        for (const name of ["topic", "from"]) {
+        for (const name of returnParams) {
           const value = pending.get(name);
           if (value) callback.searchParams.set(name, value);
         }
@@ -54,14 +48,19 @@ export default function Threads() {
       history.replaceState(history.state, "", callback);
     }
 
-    const client = createClient(url, key, { auth: { flowType: "pkce" } });
     setDb(client);
     let active = true;
     const { data } = client.auth.onAuthStateChange((_event, value) =>
       setSession(value),
     );
-    void client.auth.getSession().then(() => {
+    void client.auth.getSession().then(({ data: { session: restored } }) => {
       if (!active) return;
+      // Continue to a shared scope decision after signing in from it.
+      const next = decisionReturn(new URL(location.href).searchParams);
+      if (next && restored) {
+        location.replace(next);
+        return;
+      }
       // The SDK clears successful authorization codes. Clear failed codes as well.
       const current = new URL(location.href);
       if (current.searchParams.has("code")) {
@@ -84,25 +83,8 @@ export default function Threads() {
     setBusy(true);
     setError("");
     try {
-      const current = new URL(location.href);
-      const pending = new URLSearchParams();
-      for (const name of ["topic", "from"]) {
-        const value = current.searchParams.get(name);
-        if (value) pending.set(name, value);
-      }
-      if (pending.size) sessionStorage.setItem(returnKey, pending.toString());
-      else sessionStorage.removeItem(returnKey);
-      const result = await db.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: new URL("/threads", current.origin).href,
-          queryParams: { prompt: "select_account" },
-          skipBrowserRedirect: true,
-        },
-      });
-      if (result.error || !result.data.url)
-        throw result.error ?? new Error("Missing redirect URL");
-      location.assign(result.data.url);
+      const current = new URL(location.href).searchParams;
+      await signInWithGoogle(db, Object.fromEntries(returnParams.map((name) => [name, current.get(name)])));
     } catch {
       setError("Couldn’t open Google sign-in. Please try again.");
       setBusy(false);
@@ -163,7 +145,7 @@ export default function Threads() {
                 <small>
                   Joining a topic? Use the Google account that was invited.
                 </small>
-                {(!url || !key) && (
+                {!threadsConfigured && (
                   <small role="status" className="signin-config">
                     Sign-in is awaiting service configuration.
                   </small>
@@ -171,6 +153,7 @@ export default function Threads() {
               </div>
               <ul className="gateway-facts" aria-label="How shared threads work">
                 <li><Glyph name="lock" size={16} />Private to the two invited Google accounts</li>
+                <li><Glyph name="check" size={16} />Testing alone? Start a practice topic and switch between client and builder</li>
                 <li><Glyph name="clip" size={16} />Files up to 6&nbsp;MB, five per message</li>
                 <li><Glyph name="quote" size={16} />English and Hindi dictation</li>
               </ul>
