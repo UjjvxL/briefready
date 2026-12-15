@@ -2,7 +2,9 @@
 
 BriefReady helps freelancers and their clients turn an informal request into a clear brief, agree on scope changes, and verify the delivered work against that agreement. Built by [Ujjval Dubey](https://github.com/UjjvxL).
 
-[Open BriefReady](https://briefready-eta.vercel.app/) · [Try Launch Rehearsal](https://briefready-eta.vercel.app/app?example=booking) · [Open Shared Threads](https://briefready-eta.vercel.app/threads)
+[Open BriefReady](https://briefready-eta.vercel.app/) · [Try Launch Rehearsal](https://briefready-eta.vercel.app/app?example=booking) · [Open Shared Threads](https://briefready-eta.vercel.app/threads) · [Watch the walkthrough](https://briefready-eta.vercel.app/walkthrough)
+
+New to BriefReady? The [narrated walkthrough](https://briefready-eta.vercel.app/walkthrough) follows one project through every step, with captions and chapters.
 
 ## The journey
 

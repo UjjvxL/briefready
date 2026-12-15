@@ -15,6 +15,7 @@ import Demo from "./landing-demo";
 import Features from "./landing-features";
 import { chapters, hero } from "./landing-copy";
 import { Still } from "./landing-stills";
+import { video as walkthrough } from "./walkthrough/chapters";
 
 type Mode = "static" | "cinema";
 type Tone = "dark" | "light";
@@ -331,6 +332,7 @@ export default function Landing() {
           <nav className="nav-links" aria-label="Site">
             <a className="nav-link nav-wide" href="#workflow" onClick={(event) => jump(event)}>Workflow</a>
             <a className="nav-link nav-wide" href="#features" onClick={(event) => jump(event)}>Features</a>
+            <Link className="nav-link nav-wide" href="/walkthrough">Walkthrough</Link>
             <Link className="nav-link" href="/threads">{signedIn ? "Your threads" : "Sign in"}</Link>
             <Link className="btn btn-small btn-nav" href="/app">Open studio</Link>
           </nav>
@@ -356,6 +358,13 @@ export default function Landing() {
                 <Link className="btn btn-copper" href="/app">Start a brief</Link>
                 <a className="btn btn-line" href="#workflow" onClick={(event) => jump(event)}>Experience the workflow</a>
               </div>
+              <Link className="hero-watch" href="/walkthrough">
+                <span className="hero-watch-icon" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 2.8v10.4L13.2 8z" fill="currentColor" /></svg>
+                </span>
+                <span>Watch the walkthrough</span>
+                <small>{walkthrough.minutes} min, narrated</small>
+              </Link>
             </div>
             {cinema && <p className="hero-hint" aria-hidden="true">Scroll to open the case</p>}
           </section>
@@ -415,6 +424,7 @@ export default function Landing() {
                 <Link href="/app">Draft Studio</Link>
                 <Link href="/app?example=booking">Launch Rehearsal example</Link>
                 <Link href="/threads">Shared Threads</Link>
+                <Link href="/walkthrough">Walkthrough video</Link>
               </nav>
               <nav aria-label="Project">
                 <h3>Project</h3>

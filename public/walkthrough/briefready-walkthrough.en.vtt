@@ -1,0 +1,199 @@
+WEBVTT
+
+00:00:01.609 --> 00:00:02.711
+This is BriefReady.
+
+00:00:02.711 --> 00:00:06.308
+It helps freelancers and their clients agree on what to build,
+
+00:00:06.308 --> 00:00:08.570
+and then check that it was built right.
+
+00:00:08.952 --> 00:00:13.862
+In the next few minutes, you’ll follow one project from the first message to the finished work.
+
+00:00:14.245 --> 00:00:17.603
+A salon owner has just messaged you about a new website.
+
+00:00:17.603 --> 00:00:20.482
+Choose Start a brief. You don’t need an account.
+
+00:00:20.954 --> 00:00:24.786
+This is Draft Studio. Paste or type the client’s message here.
+
+00:00:24.786 --> 00:00:27.567
+You can also dictate it, in English or Hindi.
+
+00:00:28.835 --> 00:00:32.788
+As you type, the live draft sorts the message into clear commitments,
+
+00:00:32.788 --> 00:00:34.736
+and things that are still unclear.
+
+00:00:35.118 --> 00:00:38.476
+Vague words like maybe, modern and simple are underlined,
+
+00:00:38.476 --> 00:00:41.717
+because they mean different things to different people.
+
+00:00:42.099 --> 00:00:45.831
+Click one to see the question worth asking, and add it to your list.
+
+00:00:46.213 --> 00:00:48.147
+When you’re ready, choose Build draft.
+
+00:00:48.534 --> 00:00:53.845
+Every item keeps the client’s exact words, so you always know where a requirement came from.
+
+00:00:54.228 --> 00:00:56.454
+Clear requests become commitments.
+
+00:00:56.454 --> 00:00:59.203
+Hedged or vague wording is marked unclear.
+
+00:00:59.203 --> 00:01:03.785
+And anything essential that’s missing, like a deadline, is listed too.
+
+00:01:04.167 --> 00:01:07.113
+Nothing counts as agreed until you review it.
+
+00:01:07.113 --> 00:01:09.798
+You can edit, confirm or remove any item.
+
+00:01:12.519 --> 00:01:17.418
+BriefReady also suggests the questions to send back, with launch questions first.
+
+00:01:17.418 --> 00:01:19.474
+Copy them straight into your chat.
+
+00:01:19.860 --> 00:01:21.388
+The client writes back.
+
+00:01:21.388 --> 00:01:27.301
+Booking must be live on January 15th, but their booking link won’t arrive until the 18th.
+
+00:01:27.734 --> 00:01:32.833
+Launch Rehearsal compares two ways to build it: link to their existing booking page,
+
+00:01:32.833 --> 00:01:34.957
+or build booking into the new site.
+
+00:01:35.348 --> 00:01:39.768
+Each option shows what it depends on, and whether that arrives in time.
+
+00:01:39.768 --> 00:01:41.885
+Here, the link is three days late.
+
+00:01:42.269 --> 00:01:45.463
+Drag a date to see what it blocks. Undo puts it back.
+
+00:01:47.673 --> 00:01:52.236
+Try both visitor previews, then copy a decision card to share with the client.
+
+00:01:53.570 --> 00:01:56.367
+The client decides: use the existing page.
+
+00:01:56.367 --> 00:01:59.230
+And they can send the link on January 12th.
+
+00:01:59.613 --> 00:02:03.327
+Preview exactly what the reply changes before you apply it.
+
+00:02:03.327 --> 00:02:05.593
+Here, it clears the launch conflict.
+
+00:02:05.998 --> 00:02:08.654
+Approve it, and the handoff brief updates.
+
+00:02:08.654 --> 00:02:12.701
+Its final check stays pending until the work is actually tested.
+
+00:02:13.084 --> 00:02:16.233
+Now bring your client in. Choose Discuss in a thread.
+
+00:02:16.637 --> 00:02:20.010
+Shared Threads is a private space for you and your client.
+
+00:02:20.010 --> 00:02:23.791
+You sign in with Google, and only the two of you can see a topic.
+
+00:02:24.173 --> 00:02:27.096
+Create a topic, and invite your client by email.
+
+00:02:30.465 --> 00:02:34.340
+It works like a chat app, with files, links and voice dictation.
+
+00:02:34.340 --> 00:02:36.702
+Insert your handoff brief, and send it.
+
+00:02:37.090 --> 00:02:41.122
+To agree on scope, open Scope and delivery, and propose the brief.
+
+00:02:41.505 --> 00:02:47.161
+A proposal names the deliverable and its acceptance check: how the client will know it’s done.
+
+00:02:47.161 --> 00:02:50.591
+Add the dates, and BriefReady tells you if it still fits.
+
+00:02:50.974 --> 00:02:52.407
+Then send it for review.
+
+00:02:52.810 --> 00:02:57.645
+Share it where your client already is: WhatsApp, an Instagram message, or a link.
+
+00:03:00.683 --> 00:03:05.957
+The client opens it on their phone, and sees exactly what’s changing and how it will be checked.
+
+00:03:06.347 --> 00:03:08.937
+One tap approves it, or asks for changes.
+
+00:03:08.937 --> 00:03:11.148
+The answer shows up in your thread.
+
+00:03:11.630 --> 00:03:14.801
+Now turn the approved scope into a GitHub issue.
+
+00:03:14.801 --> 00:03:18.765
+Connect GitHub once, and pick the repository for this topic.
+
+00:03:20.928 --> 00:03:26.051
+You see the exact issue first: the agreed scope, the acceptance check as a checklist,
+
+00:03:26.051 --> 00:03:27.980
+and a link back to the decision.
+
+00:03:28.363 --> 00:03:32.559
+It’s created once and saved on the revision, so it’s never duplicated.
+
+00:03:32.942 --> 00:03:36.482
+When the work is ready, link a preview. Now it’s the client’s turn.
+
+00:03:40.867 --> 00:03:45.034
+The client runs the acceptance check, and records whether it passed,
+
+00:03:45.034 --> 00:03:49.324
+failed or is blocked, with a note, a screenshot or a link as evidence.
+
+00:03:49.716 --> 00:03:54.869
+If a later change touches the same deliverable, its check goes back to needs retest.
+
+00:03:54.869 --> 00:03:56.219
+Nothing slips through.
+
+00:03:56.614 --> 00:03:58.847
+Press Command K to jump anywhere.
+
+00:03:58.847 --> 00:04:01.350
+Or open Help, and ask in plain words.
+
+00:04:01.738 --> 00:04:07.250
+To try the whole flow on your own, start a practice topic, and switch between client and builder.
+
+00:04:07.635 --> 00:04:12.658
+That’s BriefReady: a clear brief, agreed changes, and work your client has checked.
+
+00:04:13.064 --> 00:04:15.769
+Open BriefReady and start your first brief.
+
+00:04:15.769 --> 00:04:17.656
+Draft Studio needs no account.

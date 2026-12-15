@@ -99,6 +99,7 @@ Features marked **New** were added after Round 2. [ROUND3.md](ROUND3.md) describ
 
 ## Landing page
 
+- **New: narrated walkthrough.** **Watch the walkthrough** in the hero (also in the navigation and footer) opens `/walkthrough`: a video that follows one salon website from the client’s message to the signed-off check, with an English voiceover, captions on by default, and a chapter list that follows the video and jumps within it.
 - One continuous story, told by an espresso-leather briefcase with copper hardware (WebGL, loaded on demand). As the visitor scrolls:
   - a client's chat message, voice note, photo and PDF fly to the case;
   - it opens, and the camera moves in;

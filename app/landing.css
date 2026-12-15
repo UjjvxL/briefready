@@ -367,6 +367,52 @@
   margin-top: 6px;
 }
 
+.hero-watch {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: -10px;
+  padding: 5px 16px 5px 5px;
+  border-radius: var(--r-pill);
+  color: var(--cream-1);
+  font: 600 0.96875rem/1.2 var(--font-ui);
+  text-decoration: none;
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+
+.hero-watch:hover {
+  background: rgb(255 241 228 / 0.06);
+}
+
+.hero-watch-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: rgb(255 241 228 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 226 204 / 0.32);
+  color: #fff6ee;
+  transition: background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+
+.hero-watch-icon svg {
+  margin-left: 2px;
+}
+
+.hero-watch:hover .hero-watch-icon {
+  background: var(--copper-500);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+
+.hero-watch small {
+  color: rgb(243 236 223 / 0.58);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
 .hero-art {
   grid-column: 2;
   grid-row: 1;
